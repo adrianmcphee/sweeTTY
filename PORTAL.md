@@ -87,7 +87,9 @@ The log query, per-IP, and per-session routes answer questions whose filters are
 
 ## JT Reveals
 
-**Latest** shows the last 32 hits and links to recordings while they exist. **By source** counts which of Justin’s four backup steps each IP has seen across the log. Alternate filenames for the same step count once. The count says nothing about click order or whether different people shared that address.
+**Latest** shows the last 32 hits and links to recordings while they exist. **By source** counts which of Justin’s four backup steps each IP has seen across the log. Alternate filenames for the same step count once. **Full sets** filters IPs with all four steps. **In order** measures a separate sequence of requests for steps 1 through 4 from one IP within ten minutes. Repeats of the current step count once. The timer measures the first request to the last. Different visitors may share an IP, and automated requests also count.
+
+Each card tile previews a built-in edition and lists the distinct IPs that requested that step. The preview loads only local assets and has no working links to the decoy. For a recording, the browser checks the full response body against the SHA-256 digests of the embedded set. An exact match enables a card view with a transcript toggle. Older, changed and incomplete responses, text clients and browsers without Web Crypto keep the transcript. No captured markup is rendered.
 
 Public backup requests count as recon. The simulated admin and shell reveals indicate access. Download, dropper and execution attempts still mark the exploit phase.
 

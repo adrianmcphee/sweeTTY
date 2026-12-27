@@ -22,6 +22,7 @@ import (
 	"sweetty/internal/config"
 	"sweetty/internal/event"
 	"sweetty/internal/geo"
+	"sweetty/internal/shell/loot"
 )
 
 // jtPrizeJPG is the celebratory portrait flashed in the console when a honeytoken
@@ -206,6 +207,15 @@ func (p *Portal) engine() http.Handler {
 	mux.HandleFunc("GET /dashboard/cast/{id}", p.cast)
 	mux.HandleFunc("GET /dashboard/watch/{id}", p.watch)
 	mux.HandleFunc("GET /dashboard/jt-prize.jpg", p.jtPrize)
+	mux.HandleFunc("GET /dashboard/jt-cards/{photo}", func(w http.ResponseWriter, r *http.Request) {
+		photo := loot.Photo(r.PathValue("photo"))
+		if photo == nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		writeData(w, http.StatusOK, "image/jpeg", photo)
+	})
 	mux.HandleFunc("GET /dashboard/jt-splash", p.jtSplash)
 	return recoverHandler(mux)
 }

@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"strings"
 	"sync"
 
 	"sweetty/internal/event"
+	"sweetty/internal/shell/loot"
 )
 
 const (
@@ -344,6 +346,8 @@ func (o *overviewProj) today(day string) (sessions, scans, downloads, bait, srcs
 // ---- honeytoken projection ---------------------------------------------------
 
 type honeytokenProj struct {
+	steps         [4]int
+	complete      int
 	recent        [recentRevealLimit]recentReveal
 	sourcesCapped bool
 	tokensCapped  bool
@@ -400,6 +404,19 @@ func (h *honeytokenProj) fold(e event.Entry, p *Portal) {
 	}
 	row.Count++
 	row.LastSeen = e.Time
+	// Count distinct sources per step even when their token list has filled.
+	if path, ok := strings.CutPrefix(e.Note, "web-backup:"); ok {
+		if card := loot.Lookup(path); card != nil {
+			row.noteStep(card.Step, entryMs(e))
+			if !row.Steps[card.Step-1] {
+				row.Steps[card.Step-1] = true
+				h.steps[card.Step-1]++
+				if row.Steps == [4]bool{true, true, true, true} {
+					h.complete++
+				}
+			}
+		}
+	}
 	if e.Session != "" && len(h.sessionSeen[src]) < maxProjectedDetails && !h.sessionSeen[src][e.Session] {
 		h.sessionSeen[src][e.Session] = true
 		row.Sessions = append(row.Sessions, e.Session)

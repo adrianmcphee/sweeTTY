@@ -4,6 +4,7 @@ import (
 	"maps"
 	"net/http"
 	"sort"
+	"time"
 )
 
 const recentRevealLimit = 32
@@ -23,14 +24,46 @@ type recentReveal struct {
 // over what window. Country and scope come from the portal-plane resolver, never
 // from the honeypot process.
 type honeytokenSource struct {
-	IP        string   `json:"ip"`
-	Country   string   `json:"country,omitempty"`
-	Scope     string   `json:"scope"`
-	Count     int      `json:"count"`
-	FirstSeen string   `json:"first_seen"`
-	LastSeen  string   `json:"last_seen"`
-	Sessions  []string `json:"sessions"`
-	Tokens    []string `json:"tokens"`
+	IP              string   `json:"ip"`
+	Country         string   `json:"country,omitempty"`
+	Scope           string   `json:"scope"`
+	Count           int      `json:"count"`
+	FirstSeen       string   `json:"first_seen"`
+	LastSeen        string   `json:"last_seen"`
+	Sessions        []string `json:"sessions"`
+	Tokens          []string `json:"tokens"`
+	Steps           [4]bool  `json:"steps"`
+	Ordered         int      `json:"ordered,omitempty"`
+	LastTrailMs     int64    `json:"last_trail_ms,omitempty"`
+	progress        int
+	startMs, lastMs int64
+}
+
+// noteStep measures ordered requests under the same IP, independently of
+// the all-time set. Repeated requests for a step do not advance the clock.
+func (s *honeytokenSource) noteStep(step int, ms int64) {
+	if ms <= 0 || ms < s.lastMs || ms-s.startMs > (10*time.Minute).Milliseconds() {
+		s.progress = 0
+	}
+	s.lastMs = ms
+	if ms <= 0 || step == s.progress {
+		return
+	}
+	if step == 1 {
+		s.progress = 1
+		s.startMs = ms
+		return
+	}
+	if step != s.progress+1 {
+		s.progress = 0
+		return
+	}
+	s.progress = step
+	if step == len(s.Steps) {
+		s.Ordered++
+		s.LastTrailMs = ms - s.startMs
+		s.progress = 0
+	}
 }
 
 // honeytokens serves every HONEYTOKEN event as per-source rows plus headline
@@ -49,6 +82,7 @@ func (p *Portal) honeytokens(w http.ResponseWriter, _ *http.Request) {
 		sources = append(sources, *h.bySrc[src])
 	}
 	total := h.total
+	steps, complete := h.steps, h.complete
 	capped, tokensCapped := h.sourcesCapped, h.tokensCapped
 	byToken := maps.Clone(h.byToken)
 	recent := make([]recentReveal, min(recentRevealLimit, total))
@@ -83,13 +117,15 @@ func (p *Portal) honeytokens(w http.ResponseWriter, _ *http.Request) {
 		byToken = map[string]int{}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"sources":        sources,
-		"total":          total,
-		"recent":         recent,
-		"sources_capped": capped,
-		"tokens_capped":  tokensCapped,
-		"unique_srcs":    len(sources),
-		"by_token":       byToken,
-		"geo_active":     p.geo.Loaded() > 0,
+		"sources":          sources,
+		"total":            total,
+		"step_sources":     steps,
+		"complete_sources": complete,
+		"recent":           recent,
+		"sources_capped":   capped,
+		"tokens_capped":    tokensCapped,
+		"unique_srcs":      len(sources),
+		"by_token":         byToken,
+		"geo_active":       p.geo.Loaded() > 0,
 	})
 }

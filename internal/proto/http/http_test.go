@@ -429,10 +429,10 @@ func TestJustinBackupTrail(t *testing.T) {
 	pr := New(nil, testPersona(), "wordpress").(*Protocol)
 	for _, item := range []struct{ route, next string }{
 		{"/.env.bak", "/backup.sql"}, {"/backup.sql", "/backup.zip"},
-		{"/backup.zip", "/.env.old"}, {"/.env.old", ""},
+		{"/backup.zip", "/remote.bak"}, {"/remote.bak", ""}, {"/.env.old", ""},
 		{"/.env.save", "/backup.sql"}, {"/.env.orig", "/backup.sql"},
 		{"/database.sql", "/backup.zip"}, {"/db.sql", "/backup.zip"},
-		{"/backup.tar.gz", "/.env.old"}, {"/site.zip", "/.env.old"},
+		{"/backup.tar.gz", "/remote.bak"}, {"/site.zip", "/remote.bak"},
 		{"/.env~", ""}, {"/wp-config.php.old", ""},
 	} {
 		resp, wait := pr.respond(nil, "GET", item.route+"?discard=this", "")
@@ -445,6 +445,40 @@ func TestJustinBackupTrail(t *testing.T) {
 		}
 		if _, wait := pr.respond(nil, "HEAD", item.route, ""); wait != 0 {
 			t.Fatal("delayed HEAD")
+		}
+	}
+}
+
+func TestBackupTerminalAndBrowser(t *testing.T) {
+	lg, err := event.New(filepath.Join(t.TempDir(), "events.log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lg.Close()
+	pr := New(nil, testPersona(), "wordpress").(*Protocol)
+	pr.sleep = func(time.Duration) {}
+	port := startServer(t, pr, lg)
+	for _, tc := range []struct {
+		ua, accept string
+		plain      bool
+	}{
+		{"curl/8.1", "*/*", true}, {"Wget/1.2", "*/*", true}, {"browser", "text/plain", true}, {"curl/8.1", "text/html", false}, {"browser", "*/*", false},
+	} {
+		req := " /remote.bak?ignored=private HTTP/1.1\r\nHost: local\r\nUser-Agent: " + tc.ua + "\r\nAccept: " + tc.accept + "\r\n\r\n"
+		resp := roundtrip(t, port, "GET"+req)
+		assertContentLength(t, "/remote.bak", resp)
+		head, body, _ := strings.Cut(resp, "\r\n\r\n")
+		if strings.Contains(head, "text/plain") != tc.plain || !strings.Contains(body, "You’re the little one.") || strings.Contains(body, "private") || !strings.Contains(head, "Vary: Accept, User-Agent") {
+			t.Fatalf("bad format for %+v: %s", tc, head)
+		}
+		if tc.plain && (len(body) > 500 || strings.ContainsAny(body, "<>\x1b") || !strings.Contains(body, "JUSTIN HAS THE STRINGS")) {
+			t.Fatal("expected a short plain-text punchline")
+		}
+		if !tc.plain && !strings.Contains(body, "data:image/jpeg;base64,") {
+			t.Fatal("browser missing portrait")
+		}
+		if r := roundtrip(t, port, "HEAD"+req); !strings.HasSuffix(r, "\r\n\r\n") || !strings.Contains(r, fmt.Sprintf("Content-Length: %d", len(body))) {
+			t.Fatal("HEAD does not match chosen representation")
 		}
 	}
 }

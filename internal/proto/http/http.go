@@ -153,7 +153,9 @@ func (pr *Protocol) Handle(s *server.Session) {
 		s.LogHTTPPost(path, body, hex.EncodeToString(sum[:]))
 	}
 
-	resp, delay := pr.respond(s, method, path, body)
+	ua := strings.ToLower(headers["user-agent"])
+	plain := headers["accept"] == "text/plain" || (!strings.Contains(headers["accept"], "text/html") && (strings.HasPrefix(ua, "curl/") || strings.HasPrefix(ua, "wget/")))
+	resp, delay := pr.respondAs(s, method, path, body, plain)
 	if method == "HEAD" {
 		resp = headersOnly(resp)
 	}
@@ -352,6 +354,10 @@ func withHeader(base map[string]string, key, value string) map[string]string {
 // respond routes a request to the active style and returns the full response
 // plus the latency to apply before sending it.
 func (pr *Protocol) respond(s *server.Session, method, path, body string) (string, time.Duration) {
+	return pr.respondAs(s, method, path, body, false)
+}
+
+func (pr *Protocol) respondAs(s *server.Session, method, path, body string, plain bool) (string, time.Duration) {
 	// A recognised RCE is routed through the inert shell (capturing its C2 and
 	// commands) before the per-stack responder, since these exploits target every
 	// stack, not just the one this instance advertises.
@@ -359,7 +365,7 @@ func (pr *Protocol) respond(s *server.Session, method, path, body string) (strin
 		return resp, delay
 	}
 	route := pathOnly(path)
-	if resp, ok := pr.backup(s, method, route); ok {
+	if resp, ok := pr.backup(s, method, route, plain); ok {
 		// One bounded disk wait per backup. No delay on probes or breadcrumbs.
 		if method == "GET" && route != "/.env" {
 			return resp, 650 * time.Millisecond

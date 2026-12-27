@@ -1,5 +1,17 @@
 package portal
 
+import (
+	_ "embed"
+
+	"sweetty/internal/shell/loot"
+)
+
+//go:embed cards.css
+var albumCSS string
+
+//go:embed cards.js
+var albumJS string
+
 // dashboardHTML is the single-page operator console. It is fully self-contained:
 // all styling is inline, all data loads from the /dashboard JSON and SSE
 // endpoints with vanilla JavaScript, and there are no external assets or CDN
@@ -8,7 +20,7 @@ package portal
 // command, or path can never inject markup into the console. Static icon markup
 // is the only innerHTML, and it is always a hardcoded literal, never request
 // data.
-const dashboardHTML = `<!DOCTYPE html>
+var dashboardHTML = `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <title>sweeTTY · Sensor console</title>
@@ -367,6 +379,7 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 .tline .tm{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#splash,#jtflash.on,#confetti.on{display:none}}
+` + loot.CardCSS + albumCSS + `
 </style></head>
 <body>
 <div id="app">
@@ -466,9 +479,13 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <div class="filterbar">
 <button class="fbtn active" id="ht_recent">Latest</button>
 <button class="fbtn" id="ht_sources">By source</button>
+<button hidden id="clear_step" aria-label="Clear card filter"></button>
 <input class="fsearch" id="ht_search" type="search" aria-label="Filter reveals" placeholder="Filter by IP or bait" autocomplete="off">
 </div>
-<div class="scroll" id="htview"></div>
+<div class="scroll" id="htscroll">
+<div class="album-head"><span>Preview Justin’s cards</span><button id="full_sets" title="IPs that opened all four backup steps">Full sets · 0</button></div>
+<div id="album"></div>
+<div id="htview"></div></div>
 </div>
 </section>
 
@@ -499,9 +516,15 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <div id="detailbody"></div>
 </aside>
 
+` + loot.Previews() + `
+<dialog id="booth" aria-label="Justin’s fan club cards">
+<header><span>Preview · no hits recorded</span><button class="iconbtn" id="booth_close" aria-label="Close preview">×</button></header>
+<div id="print"></div>
+<footer><button class="fbtn" id="booth_prev">‹ Previous</button><button class="fbtn" id="booth_sources">View sources</button><button class="fbtn" id="booth_next">Next ›</button></footer>
+</dialog>
 <div id="replay"><div class="replaybox">
-<div class="replayhead"><span class="rmode" id="replay_mode" data-icon="live"></span><span id="replay_kind">Session replay</span><span class="rid" id="replay_title"></span><span class="livepill" id="replay_live"><i></i>LIVE</span><span class="grow" style="flex:1"></span><span class="spd" id="replay_meta"></span><button class="iconbtn" id="replay_close"><span data-icon="close"></span></button></div>
-<pre id="term"></pre>
+<div class="replayhead"><span class="rmode" id="replay_mode" data-icon="live"></span><span id="replay_kind">Session replay</span><span class="rid" id="replay_title"></span><span class="livepill" id="replay_live"><i></i>LIVE</span><span class="grow" style="flex:1"></span><button class="fbtn" id="card_toggle" hidden>View card</button><span class="spd" id="replay_meta"></span><button class="iconbtn" id="replay_close"><span data-icon="close"></span></button></div>
+<div id="matched" hidden></div><pre id="term"></pre>
 <div class="replayfoot" id="replay_foot"></div>
 </div></div>
 
@@ -959,7 +982,8 @@ function htMatch(text){return text.toLowerCase().indexOf(htSearch.value.trim().t
 function switchHits(mode){
 htMode=mode;htLimit=100;
 htRecent.classList.toggle('active',mode==='recent');htSources.classList.toggle('active',mode==='sources');
-document.getElementById('htview').scrollTop=0;renderHoneytokens();
+if(mode==='recent')selectedStep=0;
+document.getElementById('htscroll').scrollTop=0;renderHoneytokens();
 }
 htRecent.onclick=function(){switchHits('recent');};
 htSources.onclick=function(){switchHits('sources');};
@@ -979,13 +1003,14 @@ return row;
 }
 function renderHoneytokens(){
 if(!htData)return;
-var d=htData,box=document.getElementById('htview'),pos=box.scrollTop;
+var d=htData,box=document.getElementById('htview'),scroll=document.getElementById('htscroll'),pos=scroll.scrollTop;
+updateAlbum(d);
 var byTok=d.by_token||{},toks=Object.keys(byTok).sort(function(a,b){return byTok[b]-byTok[a];});
 setNum('htv_count',d.total||0);setNum('ht_unique',(d.unique_srcs||0)+(d.sources_capped?'+':''));
 setNum('ht_baits',toks.length+(d.tokens_capped?'+':''));
 setNum('ht_top',toks.length?baitName(toks[0])+'  ×'+byTok[toks[0]]:'Waiting for a bite');
 box.textContent='';
-if(!d.total){box.appendChild(el('div','empty','No reveals yet. Justin is still in hair and makeup.'));return;}
+if(!d.total){box.appendChild(el('div','empty','Justin is still in hair and makeup. Preview a card above while you wait.'));return;}
 var matches=[];
 if(htMode==='recent'){
 var recent=d.recent||[];
@@ -1000,13 +1025,13 @@ ch.onclick=function(){htSearch.value=htSearch.value===token?'':token;switchHits(
 chips.appendChild(ch);
 });
 box.appendChild(chips);
-matches=(d.sources||[]).filter(function(r){var tk=r.tokens||[];return htMatch([r.ip,r.country,tk.join(' '),tk.map(baitName).join(' '),tk.map(prizeLine).join(' ')].join(' '));});
+matches=(d.sources||[]).filter(function(r){var tk=r.tokens||[];return matchesStep(r)&&htMatch([r.ip,r.country,tk.join(' '),tk.map(baitName).join(' '),tk.map(prizeLine).join(' ')].join(' '));});
 box.appendChild(el('div','jtlabel',matches.length+' sources · all-time counts'+(d.sources_capped?' · source limit reached':'')));
 matches.slice(0,htLimit).forEach(function(r){box.appendChild(htRow(r));});
 if(matches.length>htLimit){var more=el('button','fbtn','Show more');more.id='ht_more';more.onclick=function(){htLimit+=100;renderHoneytokens();};box.appendChild(more);}
 }
 if(!matches.length)box.appendChild(el('div','empty','No matches in this view.'));
-box.scrollTop=pos;
+scroll.scrollTop=pos;
 }
 function metric(v,label){var m=el('div','m');m.appendChild(el('b',null,v));m.appendChild(el('span',null,label));return m;}
 function htRow(s){
@@ -1017,8 +1042,13 @@ var g=el('span','geotag');g.appendChild(el('span','tag',s.country||s.scope||'?')
 div.appendChild(g);
 var when=hms(s.last_seen),tk=(s.tokens||[]).map(baitName).join(', ');
 var detail=el('span','htk',tk+(when?'   '+when:''));
-var pages=new Set((s.tokens||[]).map(backupStep).filter(Boolean));
-if(pages.size)detail.appendChild(el('small','jtline','Justin’s backups · '+pages.size+'/4'+(pages.size===4?' · Every. Single. Tip.':'')));
+var pages=countSteps(s);
+if(pages)detail.appendChild(el('small','jtline','Justin’s backups · '+pages+'/4'+(pages===4?' · Every. Single. Tip.':'')));
+if(s.ordered){
+var run=el('small','jtorder','In order ×'+s.ordered+' · last run '+(s.last_trail_ms/1000).toFixed(1)+'s');
+run.title='Four steps requested in order from this IP within ten minutes';
+detail.appendChild(run);
+}
 div.appendChild(detail);
 div.addEventListener('click',function(){openIP(s.ip);});
 return div;
@@ -1256,9 +1286,11 @@ it.appendChild(rp);
 var replayEl=document.getElementById('replay');
 var replayBox=replayEl.querySelector('.replaybox');
 var termEl=document.getElementById('term');
+` + albumJS + `
 var replayActive=false,replayGeneration=0;
 var liveES=null;
 function closeTheater(){
+clearMatch();
 replayGeneration++;
 replayActive=false;
 if(liveES){liveES.close();liveES=null;}
@@ -1315,7 +1347,10 @@ if(!paintBlocks(line))termEl.appendChild(document.createTextNode(cleanTerm(line)
 }else{
 // A recorded web backup includes a photo. Keep its long inline data
 // out of the text viewer. The cast itself remains byte-for-byte intact.
-if(d.startsWith('HTTP/')&&d.length>8192)d=d.slice(0,2048).split('data:image/')[0]+'\n[large response abbreviated]';
+if(d.startsWith('HTTP/')&&d.length>8192){
+if(!replayBox.classList.contains('live'))matchCard(d);
+d=d.slice(0,2048).split('data:image/')[0]+'\n[large response abbreviated]';
+}
 var out=cleanTerm(d);if(!out)return false;
 termEl.appendChild(document.createTextNode(out));
 }
@@ -1363,7 +1398,7 @@ paused=!paused;pause.textContent=paused?'Resume':'Pause';
 if(paused)clearTimeout(timer);else step();
 };
 again.onclick=function(){
-clearTimeout(timer);i=0;paused=false;termEl.textContent='';pause.disabled=false;pause.textContent='Pause';step();
+clearTimeout(timer);clearMatch();i=0;paused=false;termEl.textContent='';pause.disabled=false;pause.textContent='Pause';step();
 };
 function step(){
 if(!replayActive||generation!==replayGeneration||paused)return;
@@ -1554,21 +1589,9 @@ if(NOTABLE[e.event]){toast({icon:'downloads',event:e.event,title:labelOf(e.event
 // A honeytoken trip is the whole point of the trap: the attacker took the bait.
 // We mark it with a gold toast (a wink to turn-of-the-millennium pop), a confetti
 // burst, and an upbeat synthesized riff when sound is on.
-// Alias requests and repeats count once per backup step in the source view.
-function backupStep(token){
-if(/^web-backup:\/\.env\.(bak|backup|save|orig)$/.test(token))return 1;
-if(/^web-backup:\/(backup|db|database)\.sql$/.test(token))return 2;
-if(/^web-backup:\/(backup\.(zip|tar\.gz)|site\.zip)$/.test(token))return 3;
-if(/^web-backup:\/(\.env(\.old|~)|wp-config\.php\.(bak|old))$/.test(token))return 4;
-return 0;
-}
 function prizeLine(token){
-switch(backupStep(token)){
-case 1:return /^web-backup:\/\.env\.(save|orig)$/.test(token)?'Justin sent the whole head.':'It’s gonna be MAAIIII.';
-case 2:return 'Every. Single. Tip.';
-case 3:return 'Insufficient volume.';
-case 4:return 'Justin only shares the tips.';
-}
+var card=byToken.get(token);
+if(card)return card.answer;
 if(token==='jt-reveal:wp-admin-backup')return 'Justin’s 1999 desktop restored.';
 if(token==='jt-reveal:wp-admin')return 'Someone picked up the phone.';
 if(token.startsWith('loot-grab:'))return 'Justin Timberlake saved to disk.';
