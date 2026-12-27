@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -29,7 +30,7 @@ const (
 // other syscall the Go scheduler and network stack rely on keep working untouched;
 // only the named entries are killed. TSYNC applies it to every Go M-thread, not
 // just the calling one. The leading arch check kills any syscall arriving on a
-// non-native ABI, closing the x32/compat number-aliasing bypass.
+// non-native architecture. The syscall number check also excludes x32.
 func lockdownSyscalls() error {
 	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
 		return err
@@ -51,6 +52,10 @@ func lockdownSyscalls() error {
 		insn(unix.BPF_RET|unix.BPF_K, 0, 0, unix.SECCOMP_RET_KILL_PROCESS),
 		// Load the syscall number for the comparisons that follow.
 		insn(unix.BPF_LD|unix.BPF_W|unix.BPF_ABS, 0, 0, seccompDataNR),
+		// x32 shares the x86-64 audit architecture. Neither supported native
+		// ABI uses bit 30 in a syscall number.
+		insn(unix.BPF_JMP|unix.BPF_JSET|unix.BPF_K, 0, 1, 1<<30),
+		insn(unix.BPF_RET|unix.BPF_K, 0, 0, unix.SECCOMP_RET_KILL_PROCESS),
 	}
 	for _, nr := range denied {
 		filter = append(filter,
@@ -61,13 +66,23 @@ func lockdownSyscalls() error {
 	filter = append(filter, insn(unix.BPF_RET|unix.BPF_K, 0, 0, unix.SECCOMP_RET_ALLOW))
 
 	prog := unix.SockFprog{Len: uint16(len(filter)), Filter: &filter[0]}
-	if _, _, errno := unix.Syscall(
+	result, _, errno := unix.Syscall(
 		unix.SYS_SECCOMP,
 		uintptr(unix.SECCOMP_SET_MODE_FILTER),
 		uintptr(unix.SECCOMP_FILTER_FLAG_TSYNC),
 		uintptr(unsafe.Pointer(&prog)),
-	); errno != 0 {
+	)
+	return lockdownResult(result, errno)
+}
+
+// TSYNC can return the ID of an unsynchronized thread without setting errno.
+// The kernel installs no filter in that case. Only zero indicates success.
+func lockdownResult(result uintptr, errno unix.Errno) error {
+	if errno != 0 {
 		return errno
+	}
+	if result != 0 {
+		return fmt.Errorf("seccomp synchronization failed for thread %d", result)
 	}
 	return nil
 }
