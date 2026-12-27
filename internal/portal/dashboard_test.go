@@ -426,3 +426,16 @@ func TestDashboardFeedTools(t *testing.T) {
 		}
 	}
 }
+
+func TestDashboardCompactNavigation(t *testing.T) {
+	body := dashGet(t, newTestPortal(t), "/").Body.String()
+	button := regexp.MustCompile(`<button [^>]*data-view="[^"]+" aria-label="[^"]+"`)
+	if n := len(button.FindAllString(body, -1)); n != 6 {
+		t.Errorf("got %d labelled navigation buttons, want 6", n)
+	}
+	for _, want := range []string{"a.setAttribute('aria-label',a.title)", "style.display=cs.length?'':'none'", ".jthero img{width:44px"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing compact navigation behavior %q", want)
+		}
+	}
+}

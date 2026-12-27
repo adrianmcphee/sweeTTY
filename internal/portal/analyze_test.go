@@ -211,3 +211,28 @@ func TestAnalyzeSegmentsVisitsAndReturning(t *testing.T) {
 		t.Errorf("visit phases = [%q, %q], want [recon, access]", a.Visits[0].Phase, a.Visits[1].Phase)
 	}
 }
+
+func TestAnalyzeRevealPhases(t *testing.T) {
+	for _, tc := range []struct{ token, want string }{
+		{"web-backup:/.env.bak", phaseRecon},
+		{"web-backup:/backup.sql", phaseRecon},
+		{"jt-reveal:wp-admin-backup", phaseAccess},
+		{"vault:wallet", phaseAccess},
+		{"loot-grab:photo.jpg", phaseAccess},
+		{"ascii-view:photo.jpg", phaseAccess},
+		{"unknown", ""},
+	} {
+		hit := at(1_700_000_000_000, 0, "HONEYTOKEN")
+		hit.Note = tc.token
+		a := analyzeSource([]event.Entry{hit})
+		if a.Visits[0].Phase != tc.want || a.Visits[0].Accepted || containsStr(a.Phases, phaseExploit) {
+			t.Errorf("%s: %+v", tc.token, a)
+		}
+		for _, action := range []string{"EXEC_ATTEMPT", "DOWNLOAD_ATTEMPT", "DROPPER"} {
+			a = analyzeSource([]event.Entry{at(hit.EpochMs, 0, action), hit})
+			if a.Visits[0].Phase != phaseExploit || !containsStr(a.Phases, phaseExploit) {
+				t.Errorf("%s lost after %s: %+v", action, tc.token, a)
+			}
+		}
+	}
+}

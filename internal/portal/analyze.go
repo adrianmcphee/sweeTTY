@@ -68,7 +68,6 @@ type sourceSignals struct {
 	scanned      bool
 	hasExec      bool
 	hasDownload  bool
-	hasBait      bool
 	sentinelCred bool // a honeypot-probe credential was offered
 	probeCmd     bool // a BusyBox presence probe was run
 	loaderCmd    bool // a loader/persistence command was run
@@ -135,8 +134,6 @@ func (s *sourceSignals) observe(e event.Entry) {
 		s.hasExec = true
 	case "DOWNLOAD_ATTEMPT":
 		s.hasDownload = true
-	case "HONEYTOKEN":
-		s.hasBait = true
 	}
 }
 
@@ -305,7 +302,16 @@ func phaseOf(e event.Entry) string {
 			return phaseExploit
 		}
 		return phaseAccess
-	case "EXEC_ATTEMPT", "DOWNLOAD_ATTEMPT", "DROPPER", "HONEYTOKEN":
+	case "HONEYTOKEN":
+		// Public backups are ordinary GETs. Admin and shell reveals only
+		// indicate access to the simulated environment.
+		switch kind, _, _ := strings.Cut(e.Note, ":"); kind {
+		case "web-backup":
+			return phaseRecon
+		case "jt-reveal", "vault", "loot-view", "loot-grab", "ascii-view":
+			return phaseAccess
+		}
+	case "EXEC_ATTEMPT", "DOWNLOAD_ATTEMPT", "DROPPER":
 		return phaseExploit
 	}
 	return ""

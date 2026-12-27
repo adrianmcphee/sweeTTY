@@ -85,6 +85,12 @@ The log query, per-IP, and per-session routes answer questions whose filters are
 - **Per-IP and per-session transcripts** keep the newest 5000 matching entries and say so (`"capped": true`) when older ones were dropped.
 - **The per-IP assessment reads everything.** The verdict analyzer folds over the source's complete history as the scan streams past, so a capped transcript never changes a classification: what the operator reads may be trimmed, what the classifier judged is not.
 
+## JT Reveals
+
+**Latest** shows the last 32 hits and links to recordings while they exist. **By source** counts which of Justin’s four backup steps each IP has seen across the log. Alternate filenames for the same step count once. The count says nothing about click order or whether different people shared that address.
+
+Public backup requests count as recon. The simulated admin and shell reveals indicate access. Download, dropper and execution attempts still mark the exploit phase.
+
 ## The live rail
 
 The dashboard's "sessions in progress" rail combines the two freshness mechanisms. The active-sessions endpoint (projection-backed) is the reconciling truth, polled on a short timer; SSE events edit the rail optimistically in between, so a new connection appears the moment its `SESSION_START` streams past rather than a poll later. Sessions with a cast on disk offer watch and replay.

@@ -42,6 +42,7 @@ svg{display:block}
 .brand .bs{font-size:9.5px;color:var(--mut2);text-transform:uppercase;letter-spacing:.14em;margin-top:4px}
 nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 .navsec{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut2);font-weight:600;margin:16px 8px 7px}
+button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 .navitem{display:flex;align-items:center;gap:11px;height:35px;padding:0 11px;border-radius:var(--r2);color:var(--mut);cursor:pointer;font-weight:500;margin-bottom:2px}
 .navitem svg{width:17px;height:17px;flex:none}
 .navitem:hover{background:var(--panel2);color:var(--fg)}
@@ -308,7 +309,8 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 #content{padding:10px}
 #topbar{padding:0 10px;gap:8px;height:52px}
 #topbar .tt{font-size:14px}
-#build_ver,#conn_t,.jthero img,.brand{display:none}
+#build_ver,#conn_t,.brand{display:none}
+.jthero img{width:44px;height:50px;border-width:2px}
 #sensor_status{font-size:11px;padding:5px 7px}
 .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}
 .statcard{padding:9px}
@@ -372,12 +374,12 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 <div class="brand"><span class="mark" data-icon="brand"></span><div><div class="bt">sweeTTY</div><div class="bs">honeypot console</div></div></div>
 <nav>
 <div class="navsec">Monitor</div>
-<div class="navitem active" data-view="feed"><span data-icon="feed"></span><span class="grow">Live feed</span></div>
-<div class="navitem" data-view="live"><span data-icon="live"></span><span class="grow">Live sessions</span><span class="navbadge livecount" id="nav_live">0</span></div>
-<div class="navitem" data-view="sources"><span data-icon="sources"></span><span class="grow">Sources</span><span class="navbadge" id="nav_src">0</span></div>
-<div class="navitem" data-view="recon"><span data-icon="scan"></span><span class="grow">Recon</span></div>
-<div class="navitem" data-view="payloads"><span data-icon="downloads"></span><span class="grow">Payload pulls</span><span class="navbadge" id="nav_pl">0</span></div>
-<div class="navitem" data-view="honeytokens"><span data-icon="bait"></span><span class="grow">JT Reveals</span><span class="navbadge" id="nav_ht">0</span></div>
+<button class="navitem active" data-view="feed" aria-label="Live feed" title="Live feed"><span data-icon="feed"></span><span class="grow">Live feed</span></button>
+<button class="navitem" data-view="live" aria-label="Live sessions" title="Live sessions"><span data-icon="live"></span><span class="grow">Live sessions</span><span class="navbadge livecount" id="nav_live">0</span></button>
+<button class="navitem" data-view="sources" aria-label="Sources" title="Sources"><span data-icon="sources"></span><span class="grow">Sources</span><span class="navbadge" id="nav_src">0</span></button>
+<button class="navitem" data-view="recon" aria-label="Recon" title="Recon"><span data-icon="scan"></span><span class="grow">Recon</span></button>
+<button class="navitem" data-view="payloads" aria-label="Payload pulls" title="Payload pulls"><span data-icon="downloads"></span><span class="grow">Payload pulls</span><span class="navbadge" id="nav_pl">0</span></button>
+<button class="navitem" data-view="honeytokens" aria-label="JT Reveals" title="JT Reveals"><span data-icon="bait"></span><span class="grow">JT Reveals</span><span class="navbadge" id="nav_ht">0</span></button>
 <div class="navsec" id="consoles_sec" style="display:none">Consoles</div>
 <div id="consoles"></div>
 </nav>
@@ -456,7 +458,7 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 
 <section class="view" id="view_honeytokens">
 <div class="panel">
-<div class="jthero"><img src="/dashboard/jt-prize.jpg" alt="">
+<div class="jthero"><img src="/dashboard/jt-prize.jpg" alt="Justin Timberlake with frosted curls">
 <div class="m"><b id="htv_count">0</b><span>Reveals</span></div>
 <div class="m"><b id="ht_unique">0</b><span>Sources</span></div>
 <div class="m"><b id="ht_baits">0</b><span>Baits</span></div>
@@ -700,7 +702,7 @@ if(e.event==='SESSION_START'||e.event==='SESSION_END')scheduleActive();
 if(detailIP&&srcOf(e)===detailIP&&!frozen)scheduleDetailRefresh();
 }
 
-var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['JT Reveals','Backstage with Justin, 1999 · times in UTC']};
+var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['JT Reveals','Backstage with Justin · TRL ’99 · times in UTC']};
 var curView='feed';
 function showView(name){
 curView=name;
@@ -1014,7 +1016,10 @@ div.appendChild(el('span','hip',s.ip));
 var g=el('span','geotag');g.appendChild(el('span','tag',s.country||s.scope||'?'));
 div.appendChild(g);
 var when=hms(s.last_seen),tk=(s.tokens||[]).map(baitName).join(', ');
-div.appendChild(el('span','htk',tk+(when?'   '+when:'')));
+var detail=el('span','htk',tk+(when?'   '+when:''));
+var pages=new Set((s.tokens||[]).map(backupStep).filter(Boolean));
+if(pages.size)detail.appendChild(el('small','jtline','Justin’s backups · '+pages.size+'/4'+(pages.size===4?' · Every. Single. Tip.':'')));
+div.appendChild(detail);
 div.addEventListener('click',function(){openIP(s.ip);});
 return div;
 }
@@ -1473,13 +1478,14 @@ fetch('/dashboard/consoles',{credentials:'same-origin'})
 .then(function(d){
 var box=document.getElementById('consoles'),cs=d.consoles||[];
 box.textContent='';
-document.getElementById('consoles_sec').style.display=cs.length?'block':'none';
+document.getElementById('consoles_sec').style.display=cs.length?'':'none';
 for(var i=0;i<cs.length;i++){
 var a=document.createElement('a');a.className='navitem';
 a.href='/dashboard/console/'+encodeURIComponent(cs[i].name)+'/';
 a.target='_blank';a.rel='noopener';
 var ic=document.createElement('span');setIcon(ic,'console');a.appendChild(ic);
-a.appendChild(el('span','grow',cs[i].label||cs[i].name));
+a.title=cs[i].label||cs[i].name;a.setAttribute('aria-label',a.title);
+a.appendChild(el('span','grow',a.title));
 box.appendChild(a);
 }
 }).catch(function(){});
@@ -1548,16 +1554,26 @@ if(NOTABLE[e.event]){toast({icon:'downloads',event:e.event,title:labelOf(e.event
 // A honeytoken trip is the whole point of the trap: the attacker took the bait.
 // We mark it with a gold toast (a wink to turn-of-the-millennium pop), a confetti
 // burst, and an upbeat synthesized riff when sound is on.
-// Match the console punchline to the bait the visitor actually opened.
+// Alias requests and repeats count once per backup step in the source view.
+function backupStep(token){
+if(/^web-backup:\/\.env\.(bak|backup|save|orig)$/.test(token))return 1;
+if(/^web-backup:\/(backup|db|database)\.sql$/.test(token))return 2;
+if(/^web-backup:\/(backup\.(zip|tar\.gz)|site\.zip)$/.test(token))return 3;
+if(/^web-backup:\/(\.env(\.old|~)|wp-config\.php\.(bak|old))$/.test(token))return 4;
+return 0;
+}
 function prizeLine(token){
-if(/^web-backup:\/(backup|db|database)\.sql$/.test(token))return 'Every. Single. Tip.';
-if(/^web-backup:\/(backup\.(zip|tar\.gz)|site\.zip)$/.test(token))return 'Insufficient volume.';
+switch(backupStep(token)){
+case 1:return /^web-backup:\/\.env\.(save|orig)$/.test(token)?'Justin sent the whole head.':'It’s gonna be MAAIIII.';
+case 2:return 'Every. Single. Tip.';
+case 3:return 'Insufficient volume.';
+case 4:return 'Justin only shares the tips.';
+}
 if(token==='jt-reveal:wp-admin-backup')return 'Justin’s 1999 desktop restored.';
 if(token==='jt-reveal:wp-admin')return 'Someone picked up the phone.';
 if(token.startsWith('loot-grab:'))return 'Justin Timberlake saved to disk.';
 if(/^vault:(wallet|balance|balances|bw)$/.test(token))return 'Justin bought the blue shades.';
-if(/^web-backup:\/\.env\.(save|orig)$/.test(token))return 'Justin sent the whole head.';
-if(token.startsWith('vault:')||token.startsWith('web-backup:/wp-config.')||token==='web-backup:/.env.old'||token==='web-backup:/.env~')return 'Justin only shares the tips.';
+if(token.startsWith('vault:'))return 'Justin only shares the tips.';
 return 'It’s gonna be MAAIIII.';
 }
 var lastPrize=0;

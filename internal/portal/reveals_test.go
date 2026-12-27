@@ -66,7 +66,7 @@ func TestDashboardSensorAndRevealControls(t *testing.T) {
 	if buildVersions["Go"] != runtime.Version() {
 		t.Fatal("missing toolchain")
 	}
-	for _, s := range []string{"prizeLine(token)", "It’s gonna be MAAIIII.", "JT Reveals", "prizeLine(r.token)", "Justin only shares the tips.", "sensor_status", "ht_search", "ht_recent", "ht_sources", "playCast(r.session)", "prefers-reduced-motion"} {
+	for _, s := range []string{"backupStep(token)", "new Set((s.tokens||[]).map(backupStep).filter(Boolean))", "Justin’s backups", "prizeLine(token)", "It’s gonna be MAAIIII.", "JT Reveals", "prizeLine(r.token)", "Justin only shares the tips.", "sensor_status", "ht_search", "ht_recent", "ht_sources", "playCast(r.session)", "prefers-reduced-motion"} {
 		if !strings.Contains(dashboardHTML, s) {
 			t.Errorf("dashboard missing %s", s)
 		}
