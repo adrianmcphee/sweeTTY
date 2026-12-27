@@ -118,7 +118,7 @@ func TestCardTemplatesAndPhotos(t *testing.T) {
 	if strings.Contains(loot.Previews(), "href=") || strings.Contains(loot.Previews(), "<script") || !strings.Contains(dashboardHTML, "crypto.subtle.digest(") {
 		t.Fatal("previews must be local and inert")
 	}
-	for _, path := range []string{"/.env.bak", "/backup.sql", "/backup.zip", "/remote.bak", "/.env.orig", "/.env.old"} {
+	for _, path := range []string{"/.env.bak", "/backup.sql", "/backup.zip", "/remote.bak", "/.env.orig", "/.env.old", "/backup.sql.gz", "/photos.zip"} {
 		c := loot.Lookup(path)
 		if !strings.Contains(dashboardHTML, fmt.Sprintf(`data-digest="%x"`, sha256.Sum256([]byte(c.HTML)))) {
 			t.Fatalf("missing replay fingerprint for %s", path)

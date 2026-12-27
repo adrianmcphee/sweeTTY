@@ -433,6 +433,8 @@ func TestJustinBackupTrail(t *testing.T) {
 		{"/.env.save", "/backup.sql"}, {"/.env.orig", "/backup.sql"},
 		{"/database.sql", "/backup.zip"}, {"/db.sql", "/backup.zip"},
 		{"/backup.tar.gz", "/remote.bak"}, {"/site.zip", "/remote.bak"},
+		{"/.env.local.bak", "/backup.sql"}, {"/photos.zip", "/remote.bak"},
+		{"/database.sql.gz", "/backup.zip"}, {"/site.tar.gz", "/remote.bak"},
 		{"/.env~", ""}, {"/wp-config.php.old", ""},
 	} {
 		resp, wait := pr.respond(nil, "GET", item.route+"?discard=this", "")

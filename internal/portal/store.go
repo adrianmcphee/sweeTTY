@@ -35,6 +35,7 @@ const (
 // start.
 type store struct {
 	mu     sync.Mutex
+	file   os.FileInfo
 	offset int64 // bytes of the log already folded
 
 	ov   overviewProj
@@ -60,15 +61,17 @@ func (p *Portal) syncStoreLocked() {
 	}
 	defer f.Close()
 
-	size, err := f.Seek(0, io.SeekEnd)
+	info, err := f.Stat()
 	if err != nil {
 		return
 	}
 	st := &p.store
-	if size < st.offset {
-		// The file shrank: it was rotated or truncated. Refold from the start.
+	size := info.Size()
+	if size < st.offset || st.file != nil && !os.SameFile(st.file, info) {
+		// A replacement log can already be larger than its predecessor.
 		st.reset()
 	}
+	st.file = info
 	if size == st.offset {
 		return
 	}
@@ -142,6 +145,7 @@ func (st *store) reset() {
 // dayAgg carries the whole-UTC-day counters behind the live-feed stat cards,
 // bucketed by day so "today" is answerable at read time without refolding.
 type dayAgg struct {
+	sourcesCapped                    bool
 	sessions, scans, downloads, bait int
 	srcs                             map[string]bool
 }
@@ -151,14 +155,15 @@ type dayAgg struct {
 // the log the same way one request's transient maps always did; holding one
 // copy steadily replaces allocating a fresh copy per request.
 type overviewProj struct {
-	bySrc     map[string]*overviewSource
-	order     []string
-	sessSeen  map[string]map[string]bool
-	protoSeen map[string]map[string]bool
-	portSeen  map[string]map[int]bool
-	sigBySrc  map[string]*sourceSignals
-	visitLast map[string]int64
-	visitCnt  map[string]int
+	sourcesCapped bool
+	bySrc         map[string]*overviewSource
+	order         []string
+	sessSeen      map[string]map[string]bool
+	protoSeen     map[string]map[string]bool
+	portSeen      map[string]map[int]bool
+	sigBySrc      map[string]*sourceSignals
+	visitLast     map[string]int64
+	visitCnt      map[string]int
 
 	portStats map[int]*portStat
 	uaStats   map[string]*agentStat
@@ -236,6 +241,8 @@ func (o *overviewProj) fold(e event.Entry, p *Portal) {
 		}
 		if len(d.srcs) < maxProjectedSources {
 			d.srcs[src] = true
+		} else if !d.srcs[src] {
+			d.sourcesCapped = true
 		}
 		switch e.Event {
 		case "SESSION_START":
@@ -249,9 +256,11 @@ func (o *overviewProj) fold(e event.Entry, p *Portal) {
 		}
 	}
 
+	o.observeService(e, src)
 	row := o.bySrc[src]
 	if row == nil {
 		if len(o.bySrc) >= maxProjectedSources {
+			o.sourcesCapped = true
 			return
 		}
 		loc := p.geo.Locate(src)
@@ -301,6 +310,10 @@ func (o *overviewProj) fold(e event.Entry, p *Portal) {
 		row.Scanned = true
 	}
 
+}
+
+// Keep service counters independent of the source detail limit.
+func (o *overviewProj) observeService(e event.Entry, src string) {
 	if e.Port > 0 {
 		ps := o.portStats[e.Port]
 		if ps == nil {
@@ -332,15 +345,6 @@ func (o *overviewProj) fold(e event.Entry, p *Portal) {
 			ua.Sources++
 		}
 	}
-}
-
-// today returns the stat-card counters for the given UTC day.
-func (o *overviewProj) today(day string) (sessions, scans, downloads, bait, srcs int) {
-	d := o.days[day]
-	if d == nil {
-		return 0, 0, 0, 0, 0
-	}
-	return d.sessions, d.scans, d.downloads, d.bait, len(d.srcs)
 }
 
 // ---- honeytoken projection ---------------------------------------------------
@@ -380,13 +384,7 @@ func (h *honeytokenProj) fold(e event.Entry, p *Portal) {
 		h.tokensCapped = true
 	}
 	// Keep the newest reveals visible even once source details reach the cap.
-	port := e.Port
-	for _, lc := range p.cfg.Listeners {
-		if lc.Port == e.Port && lc.PublicPort > 0 {
-			port = lc.PublicPort
-			break
-		}
-	}
+	port := p.publicPort(e.Port)
 	h.recent[h.total%recentRevealLimit] = recentReveal{Time: e.Time, IP: src, Session: e.Session, Protocol: e.Protocol, Port: port, Token: token}
 	h.total++
 	row := h.bySrc[src]
@@ -503,6 +501,7 @@ func (pa *payloadProj) fold(e event.Entry, p *Portal) {
 
 // liveAgg is one open connection's rolling state for the live rail.
 type liveAgg struct {
+	cuts            moments
 	ip, proto       string
 	firstMs, lastMs int64
 	cmds            int
@@ -513,8 +512,9 @@ type liveAgg struct {
 // are dropped at once and stale ones are swept, so unlike the full-scan
 // aggregation this never holds every session id the log has ever seen.
 type liveProj struct {
-	byID  map[string]*liveAgg
-	order []string
+	charts countdown
+	byID   map[string]*liveAgg
+	order  []string
 }
 
 // liveSweepFactor sets how stale an open session may grow before the projection
@@ -536,19 +536,32 @@ func (l *liveProj) fold(e event.Entry) {
 		if e.Event == "SESSION_END" {
 			return // end of a session we never tracked (or already swept)
 		}
-		a = &liveAgg{firstMs: e.EpochMs, lastMs: e.EpochMs}
+		// A cold fold can cover millions of finished connections before
+		// the first live poll. Compact ended IDs and bound missing ends.
+		if len(l.order) >= 2*maxProjectedSources {
+			l.sweep(0)
+		}
+		for len(l.byID) >= maxProjectedSources {
+			delete(l.byID, l.order[0])
+			l.order = l.order[1:]
+		}
+		ms := entryMs(e)
+		a = &liveAgg{firstMs: ms, lastMs: ms}
 		l.byID[e.Session] = a
 		l.order = append(l.order, e.Session)
 	}
 	if e.Event == "SESSION_END" {
+		l.charts.finish(a, e)
 		delete(l.byID, e.Session)
 		return
 	}
-	if e.EpochMs < a.firstMs {
-		a.firstMs = e.EpochMs
+	ms := entryMs(e)
+	a.cuts.observe(e, ms)
+	if ms < a.firstMs {
+		a.firstMs = ms
 	}
-	if e.EpochMs > a.lastMs {
-		a.lastMs = e.EpochMs
+	if ms > a.lastMs {
+		a.lastMs = ms
 	}
 	if a.ip == "" {
 		a.ip = srcOf(e)

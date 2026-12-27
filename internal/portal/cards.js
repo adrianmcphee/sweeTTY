@@ -1,19 +1,26 @@
 // The only source of card content is the catalog embedded in the dashboard.
 // Nothing from a log line is interpreted as a DOM fragment, URL or selector.
-var prints=[],byToken=new Map(),byDigest=new Map();
+var prints=[],bSides=[],byToken=new Map(),byDigest=new Map();
 document.querySelectorAll('template.jtprint').forEach(function(t){
   var card={step:Number(t.dataset.step),name:t.dataset.name,face:t.content,
     answer:t.content.querySelector('h1').textContent,photo:t.content.querySelector('img').getAttribute('src')};
-  if(!prints[card.step-1])prints[card.step-1]=card;
+  if(!prints[card.step-1])prints[card.step-1]=card;else bSides[card.step-1]=card;
   t.dataset.paths.split(' ').forEach(function(path){byToken.set('web-backup:'+path,card);});
   byDigest.set(t.dataset.digest,card);
 });
 
 var selectedStep=0,previewIndex=0;
 var booth=document.getElementById('booth'),album=document.getElementById('album');
+var flipCard=document.getElementById('flip_card'),back=false;
+flipCard.onclick=function(){back=!back;previewCard(previewIndex);};
 function previewCard(i){
+  if(!booth.open)back=false;
   previewIndex=(i+prints.length)%prints.length;
-  document.getElementById('print').replaceChildren(prints[previewIndex].face.cloneNode(true));
+  var card=back?bSides[previewIndex]:prints[previewIndex];
+  flipCard.setAttribute('aria-pressed',String(back));
+  flipCard.title='Show the alternate joke for this step';
+  document.getElementById('print').replaceChildren(card.face.cloneNode(true));
+  document.getElementById('booth_sources').title='Sources for this step, both editions';
   if(!booth.open)booth.showModal();
 }
 document.getElementById('booth_close').onclick=function(){booth.close();};
@@ -30,7 +37,7 @@ function filterCards(step){
   switchHits('sources');
 }
 document.getElementById('booth_sources').onclick=function(){
-  booth.close();filterCards(previewIndex+1);
+  booth.close();showView('honeytokens');filterCards(previewIndex+1);
 };
 document.getElementById('full_sets').onclick=function(){filterCards(selectedStep===5?0:5);};
 document.getElementById('clear_step').onclick=function(){selectedStep=0;switchHits(htMode);};

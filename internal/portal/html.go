@@ -12,6 +12,15 @@ var albumCSS string
 //go:embed cards.js
 var albumJS string
 
+//go:embed countdown.css
+var countdownCSS string
+
+//go:embed countdown.js
+var countdownJS string
+
+//go:embed playback.js
+var playbackJS string
+
 // dashboardHTML is the single-page operator console. It is fully self-contained:
 // all styling is inline, all data loads from the /dashboard JSON and SSE
 // endpoints with vanilla JavaScript, and there are no external assets or CDN
@@ -379,7 +388,7 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 .tline .tm{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#splash,#jtflash.on,#confetti.on{display:none}}
-` + loot.CardCSS + albumCSS + `
+` + loot.CardCSS + albumCSS + countdownCSS + `
 </style></head>
 <body>
 <div id="app">
@@ -388,6 +397,7 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <nav>
 <div class="navsec">Monitor</div>
 <button class="navitem active" data-view="feed" aria-label="Live feed" title="Live feed"><span data-icon="feed"></span><span class="grow">Live feed</span></button>
+<button class="navitem" data-view="countdown" aria-label="Top 10" title="Top 10"><span data-icon="star"></span><span class="grow">Top 10</span></button>
 <button class="navitem" data-view="live" aria-label="Live sessions" title="Live sessions"><span data-icon="live"></span><span class="grow">Live sessions</span><span class="navbadge livecount" id="nav_live">0</span></button>
 <button class="navitem" data-view="sources" aria-label="Sources" title="Sources"><span data-icon="sources"></span><span class="grow">Sources</span><span class="navbadge" id="nav_src">0</span></button>
 <button class="navitem" data-view="recon" aria-label="Recon" title="Recon"><span data-icon="scan"></span><span class="grow">Recon</span></button>
@@ -413,6 +423,7 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <div class="scopebar">
 <button class="scbtn active" data-scope="today">Today</button>
 <button class="scbtn" data-scope="all">All time</button>
+<button class="scbtn" id="top_ten">★ Justin’s Top 10</button>
 </div>
 <div class="cards">
 <div class="card statcard"><div class="top"><span class="ico t-blue" data-icon="sessions"></span><span class="lbl">Sessions</span></div><div class="num" id="s_sessions">0</div></div>
@@ -434,6 +445,28 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <div id="following" hidden><span id="follow_name"></span><button class="fbtn" id="follow_detail">History</button><button class="fbtn" id="follow_stop">Unfollow</button></div>
 <button class="newpill" id="newpill"></button>
 <div class="scroll" id="feed"></div>
+</div>
+</section>
+
+<section class="view" id="view_countdown">
+<div class="chartwrap">
+<div class="chartbanner">
+<img alt="Justin in tiny blue sunglasses" src="/dashboard/jt-cards/jt3.jpg">
+<div><b>TOTAL REQUEST LOG · ’99</b><h1>Justin’s <em>Top 10</em></h1>
+<p>Mom, get off the phone! I’m voting for Justin.</p></div>
+</div>
+<div class="charttools">
+<div class="chartfilters" role="group" aria-label="Rank sessions by activity">
+<button class="fbtn" data-chart="all" aria-pressed="true">All</button>
+<button class="fbtn" data-chart="jt" aria-pressed="false">JT reveals</button>
+<button class="fbtn" data-chart="commands" aria-pressed="false">Commands</button>
+<button class="fbtn" data-chart="payloads" aria-pressed="false">Payloads</button>
+</div>
+<select class="fsel" id="chart_day" aria-label="UTC day"><option value="today">Today</option><option value="yesterday">Yesterday</option></select>
+<button class="fbtn" id="chart_refresh">Refresh</button>
+</div>
+<div class="chartline"><span id="chart_date" role="status"></span><span>One per IP · ranked by action variety, JT reveals, command count and recency</span></div>
+<div id="chart_list"></div>
 </div>
 </section>
 
@@ -518,12 +551,12 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 
 ` + loot.Previews() + `
 <dialog id="booth" aria-label="Justin’s fan club cards">
-<header><span>Preview · no hits recorded</span><button class="iconbtn" id="booth_close" aria-label="Close preview">×</button></header>
+<header><span>Preview · no hits recorded</span><button class="fbtn" id="flip_card" aria-pressed="false">B-side</button><button class="iconbtn" id="booth_close" aria-label="Close preview">×</button></header>
 <div id="print"></div>
 <footer><button class="fbtn" id="booth_prev">‹ Previous</button><button class="fbtn" id="booth_sources">View sources</button><button class="fbtn" id="booth_next">Next ›</button></footer>
 </dialog>
 <div id="replay"><div class="replaybox">
-<div class="replayhead"><span class="rmode" id="replay_mode" data-icon="live"></span><span id="replay_kind">Session replay</span><span class="rid" id="replay_title"></span><span class="livepill" id="replay_live"><i></i>LIVE</span><span class="grow" style="flex:1"></span><button class="fbtn" id="card_toggle" hidden>View card</button><span class="spd" id="replay_meta"></span><button class="iconbtn" id="replay_close"><span data-icon="close"></span></button></div>
+<div class="replayhead"><span class="rmode" id="replay_mode" data-icon="live"></span><span id="replay_kind">Session replay</span><span class="rid" id="replay_title"></span><span class="livepill" id="replay_live"><i></i>LIVE</span><span class="grow" style="flex:1"></span><button class="fbtn" id="card_toggle" hidden>View card</button><span class="spd" id="replay_meta"></span><button class="iconbtn" id="replay_close" aria-label="Close replay"><span data-icon="close"></span></button></div>
 <div id="matched" hidden></div><pre id="term"></pre>
 <div class="replayfoot" id="replay_foot"></div>
 </div></div>
@@ -584,7 +617,7 @@ function hms(t){return t?String(t).slice(11,19):'';}
 function summary(e){
 if(e.event==='HONEYTOKEN')return prizeLine(e.note||'')+'  ·  '+baitName(e.note||'');
 if(e.event==='CREDENTIAL')return (e.username||'user')+'  ·  '+(e.note||'login attempt');
-if(e.event==='SESSION_END')return (e.cmd_count||0)+' commands  ·  '+((e.duration_ms||0)/1000).toFixed(1)+'s';
+if(e.event==='SESSION_END')return quantity((e.cmd_count||0),'command')+'  ·  '+((e.duration_ms||0)/1000).toFixed(1)+'s';
 if(e.event==='SESSION_START')return 'Connected';
 if(e.message)return e.message;
 if(e.command)return e.command;
@@ -658,6 +691,7 @@ var count=feedEl.firstChild&&feedEl.firstChild.feedEntry?feedEl.childElementCoun
 setNum('feed_count',count+' / '+list.length);
 document.getElementById('feed_count').title='Visible rows / recent events. Newest '+maxFeedRows+' matches shown.';
 }
+function quantity(n,word){return n+' '+word+(n===1?'':'s');}
 function setNum(id,v){var n=document.getElementById(id);if(n)n.textContent=v;}
 function renderFeed(){
 var list=frozen||entries,frag=document.createDocumentFragment();
@@ -725,7 +759,7 @@ if(e.event==='SESSION_START'||e.event==='SESSION_END')scheduleActive();
 if(detailIP&&srcOf(e)===detailIP&&!frozen)scheduleDetailRefresh();
 }
 
-var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['JT Reveals','Backstage with Justin · TRL ’99 · times in UTC']};
+var VIEWS={countdown:['Top 10','Finished sessions · select any action to replay it'],feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','busiest recorded source IPs'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['JT Reveals','Backstage with Justin · TRL ’99 · times in UTC']};
 var curView='feed';
 function showView(name){
 curView=name;
@@ -737,6 +771,7 @@ document.getElementById('view_title').textContent=VIEWS[name][0];
 document.getElementById('view_sub').textContent=VIEWS[name][1];
 if(name==='sources'||name==='recon')loadOverview();
 if(name==='payloads')loadPayloads();
+if(name==='countdown')loadCountdown();
 if(name==='honeytokens')loadHoneytokens();
 }
 
@@ -790,9 +825,10 @@ function renderSources(){
 var box=document.getElementById('sources');
 box.textContent='';
 var list=(overview&&overview.sources)||[];
-setNum('src_count',(overview&&overview.totals&&overview.totals.sources)||list.length);
+var totals=overview&&overview.totals||{};
 var shown=[];
 for(var n=0;n<list.length;n++){if(matchSrcFilter(list[n]))shown.push(list[n]);}
+setNum('src_count',shown.length+' shown · '+(totals.sources||list.length)+(totals.sources_capped?'+':'')+' total');
 renderSrcSummary(shown);
 for(var i=0;i<shown.length;i++)box.appendChild(srcRow(shown[i]));
 if(!shown.length)box.appendChild(el('div','empty',list.length?'No sources match this filter.':'No sources yet.'));
@@ -805,11 +841,14 @@ function kindOf(r){var k=r.kind||'';if(k.slice(0,3)==='bot')return 'bot';if(k===
 function renderSrcSummary(rows){
 var sum=document.getElementById('src_summary');if(!sum)return;sum.textContent='';
 var active=srcProto||srcCountry||srcSearch||srcFilter!=='all';
+if(overview&&overview.totals&&overview.totals.sources>overview.sources.length){
+sum.appendChild(el('span',null,'Filters cover the busiest '+overview.sources.length+' tracked IPs.'));
+}
 if(!active||!rows.length)return;
 var c={human:0,bot:0,scanner:0,unknown:0};
 for(var i=0;i<rows.length;i++)c[kindOf(rows[i])]++;
 sum.appendChild(el('span','',rows.length+(rows.length===1?' attacker':' attackers')+(srcProto?' on '+srcProto:'')));
-var defs=[['human','human?','#4ade80'],['bot','bots','#f87171'],['scanner','scanners','#60a5fa'],['unknown','unclassified','#8a8a93']];
+var defs=[['human','human?','#4ade80'],['bot',c.bot===1?'bot':'bots','#f87171'],['scanner',c.scanner===1?'scanner':'scanners','#60a5fa'],['unknown','unclassified','#8a8a93']];
 for(var d=0;d<defs.length;d++){if(!c[defs[d][0]])continue;var chip=el('span','kc');var dot=el('span','kd');dot.style.background=defs[d][2];chip.appendChild(dot);chip.appendChild(el('span','',c[defs[d][0]]+' '+defs[d][1]));sum.appendChild(chip);}
 }
 // filterByProto is the click target for a service or port row: filter Sources to
@@ -901,7 +940,7 @@ function countryRow(cc){
 var div=el('div','row');
 var g=el('span','geotag');g.style.width='84px';g.appendChild(el('span','tag',cc.country));div.appendChild(g);
 var b=el('span','badge');b.style.width='92px';var bd=el('span','bd');bd.style.background=var_acc;b.appendChild(bd);b.appendChild(el('span','bn',cc.sources+(cc.sources===1?' src':' srcs')));div.appendChild(b);
-div.appendChild(el('span','msg',cc.events+' events'));
+div.appendChild(el('span','msg',quantity(cc.events,'event')));
 return div;
 }
 function ispRow(s){
@@ -935,7 +974,7 @@ var t=overview.totals||{};
 // header so the two never disagree, and the five live-feed stat cards are
 // whole-UTC-day counts from the server rollup (overview.today), not the capped
 // in-page event buffer, so they stay accurate on a busy sensor.
-setNum('nav_src',t.sources||0);
+setNum('nav_src',(t.sources||0)+(t.sources_capped?'+':''));
 setNum('r_scans',t.port_scans||0);
 setNum('r_countries',(overview.by_country||[]).length);
 setNum('r_agents',t.user_agents||0);
@@ -943,7 +982,7 @@ setNum('r_attempts',(t.credentials||0)+(t.http_requests||0)+(t.exec||0)+(t.downl
 // The five stat cards show today (the default) or all-time, per the scope toggle.
 // Both datasets are already in the overview rollup, so switching is client-side.
 var sc=statScope==='all'?(overview.totals||{}):(overview.today||{});
-setNum('s_sessions',sc.sessions||0);setNum('s_ips',sc.sources||0);setNum('s_dl',sc.downloads||0);
+setNum('s_sessions',sc.sessions||0);setNum('s_ips',(sc.sources||0)+(sc.sources_capped?'+':''));setNum('s_dl',sc.downloads||0);
 setNum('s_ht',sc.bait||0);setNum('s_scans',sc.port_scans||0);setNum('nav_ht',sc.bait||0);setNum('nav_pl',sc.downloads||0);
 var bv=document.getElementById('build_ver');if(bv&&overview.version)bv.textContent=overview.version;
 var surf=overview.surface||[],up=surf.filter(function(x){return x.listening;}).length;
@@ -1015,7 +1054,7 @@ var matches=[];
 if(htMode==='recent'){
 var recent=d.recent||[];
 matches=recent.filter(function(r){return htMatch([r.ip,r.protocol,r.port,r.token,baitName(r.token),prizeLine(r.token)].join(' '));});
-box.appendChild(el('div','jtlabel','Latest '+recent.length+' reveals · UTC'));
+box.appendChild(el('div','jtlabel','Latest '+quantity(recent.length,'reveal')+' · UTC'));
 matches.forEach(function(r){box.appendChild(recentRow(r));});
 }else{
 var chips=el('div','chips');
@@ -1026,7 +1065,7 @@ chips.appendChild(ch);
 });
 box.appendChild(chips);
 matches=(d.sources||[]).filter(function(r){var tk=r.tokens||[];return matchesStep(r)&&htMatch([r.ip,r.country,tk.join(' '),tk.map(baitName).join(' '),tk.map(prizeLine).join(' ')].join(' '));});
-box.appendChild(el('div','jtlabel',matches.length+' sources · all-time counts'+(d.sources_capped?' · source limit reached':'')));
+box.appendChild(el('div','jtlabel',quantity(matches.length,'source')+' · all-time counts'+(d.sources_capped?' · source limit reached':'')));
 matches.slice(0,htLimit).forEach(function(r){box.appendChild(htRow(r));});
 if(matches.length>htLimit){var more=el('button','fbtn','Show more');more.id='ht_more';more.onclick=function(){htLimit+=100;renderHoneytokens();};box.appendChild(more);}
 }
@@ -1163,7 +1202,7 @@ var seg=el('span','tlseg');
 seg.style.left=((s-t0)/span*100)+'%';
 seg.style.width=Math.max((e-s)/span*100,1.5)+'%';
 seg.style.background=phaseColor(v.phase);
-seg.title='visit '+(i+1)+': '+hms(v.start)+' to '+hms(v.end)+'  ·  '+v.events+' events  ·  '+(v.phase||'')+(v.accepted?'  ·  shell':'');
+seg.title='visit '+(i+1)+': '+hms(v.start)+' to '+hms(v.end)+'  ·  '+quantity(v.events,'event')+'  ·  '+(v.phase||'')+(v.accepted?'  ·  shell':'');
 bar.appendChild(seg);
 }
 wrap.appendChild(bar);
@@ -1196,7 +1235,7 @@ return box;
 
 function renderDetail(ip,list,profile,preserve,capped){
 document.getElementById('detail_ip').textContent=ip;
-document.getElementById('detail_sub').textContent=(capped?'Newest ':'')+list.length+' events · UTC';
+document.getElementById('detail_sub').textContent=(capped?'Newest ':'')+quantity(list.length,'event')+' · UTC';
 detailBody.textContent='';
 if(profile&&profile.kind)detailBody.appendChild(buildAssessment(profile));
 var sessions=new Map(),creds=[],cmds=[],dls=[];
@@ -1228,7 +1267,7 @@ function nextSessions(){
 var batch=sids.splice(0,20),rows=new Map();
 batch.forEach(function(id){
 var v=sessions.get(id),it=el('div','item visit');
-var meta=el('div','visitmeta',hms(v.last.time)+'  '+svcOf(v.last)+'  ·  '+v.count+' events');
+var meta=el('div','visitmeta',hms(v.last.time)+'  '+svcOf(v.last)+'  ·  '+quantity(v.count,'event'));
 meta.title=id;it.appendChild(meta);
 if(v.actions.length)it.appendChild(el('div','trail',v.actions.join('  →  ')));
 rows.set(id,meta);sessionBox.appendChild(it);
@@ -1286,10 +1325,11 @@ it.appendChild(rp);
 var replayEl=document.getElementById('replay');
 var replayBox=replayEl.querySelector('.replaybox');
 var termEl=document.getElementById('term');
-` + albumJS + `
+` + albumJS + countdownJS + `
 var replayActive=false,replayGeneration=0;
 var liveES=null;
 function closeTheater(){
+stopPlayback();
 clearMatch();
 replayGeneration++;
 replayActive=false;
@@ -1332,9 +1372,9 @@ ctx.fillStyle=palette(+c[2]);ctx.fillRect(i,1,1,1);
 termEl.appendChild(canvas);
 return true;
 }
-function appendTerm(d,input){
+function appendTerm(d,input,batch){
 if(typeof d!=='string'||!d)return false;
-var atBottom=termEl.scrollHeight-termEl.scrollTop-termEl.clientHeight<40;
+var atBottom=!batch&&termEl.scrollHeight-termEl.scrollTop-termEl.clientHeight<40;
 var prev=termEl.lastChild;
 if(input){
 var t=cleanTerm(d);if(!t)return false;
@@ -1364,54 +1404,7 @@ s=s.replace(/\x1b[=>NM]/g,'');
 // C0 controls, DEL, and U+FFFD (the telnet IAC negotiation bytes decode to this)
 return s.replace(/[\x00-\x08\x0b-\x1f\x7f\uFFFD]/g,'');
 }
-function parseCast(text){
-var out=[],lines=text.split('\n');
-for(var i=1;i<lines.length;i++){
-var ln=lines[i];if(!ln)continue;
-try{var a=JSON.parse(ln);if(a&&a.length===3&&(a[1]==='o'||a[1]==='i'))out.push({t:a[0],d:a[2],inp:a[1]==='i'});}catch(e){}
-}
-return out;
-}
-function playCast(id){
-openTheater(id,'Session replay');
-document.getElementById('replay_meta').textContent='Loading';
-document.getElementById('replay_foot').textContent='recorded session';
-var generation=replayGeneration;
-fetch('/dashboard/cast/'+encodeURIComponent(id),{credentials:'same-origin'})
-.then(function(r){if(!r.ok)throw Error();return r.text();})
-.then(function(text){if(generation===replayGeneration)playFrames(parseCast(text),generation);})
-.catch(function(){if(generation===replayGeneration){termEl.textContent='(recording unavailable)';document.getElementById('replay_meta').textContent='Unavailable';}});
-}
-function playFrames(frames,generation){
-replayActive=true;
-var i=0,speed=1.6,timer=0,paused=false;
-var foot=document.getElementById('replay_foot'),meta=document.getElementById('replay_meta');
-foot.textContent='';
-var pause=el('button','fbtn','Pause'),again=el('button','fbtn','Restart'),rate=el('select','fsel'),position=el('span');
-rate.setAttribute('aria-label','Playback speed');
-[0.5,1,1.6,2,4,8].forEach(function(v){rate.appendChild(optEl(String(v),v+'×'));});
-rate.value=String(speed);
-rate.onchange=function(){speed=Number(rate.value);};
-foot.append(pause,again,rate,position);
-pause.onclick=function(){
-paused=!paused;pause.textContent=paused?'Resume':'Pause';
-if(paused)clearTimeout(timer);else step();
-};
-again.onclick=function(){
-clearTimeout(timer);clearMatch();i=0;paused=false;termEl.textContent='';pause.disabled=false;pause.textContent='Pause';step();
-};
-function step(){
-if(!replayActive||generation!==replayGeneration||paused)return;
-if(i>=frames.length){pause.disabled=true;meta.textContent=frames.length?'Finished':'No frames';return;}
-meta.textContent='Idle gaps shortened';
-position.textContent=Number(frames[i].t).toFixed(1)+'s / '+Number(frames[frames.length-1].t).toFixed(1)+'s';
-appendTerm(frames[i].d,frames[i].inp);
-var gap=i+1<frames.length?Math.min(frames[i+1].t-frames[i].t,1.2):0;
-i++;
-timer=setTimeout(step,Math.max(gap*1000/speed,8));
-}
-step();
-}
+` + playbackJS + `
 function schip(box,txt){if(txt){box.appendChild(el('span','schip',txt));}}
 function watchLive(s){
 var id=s.id;

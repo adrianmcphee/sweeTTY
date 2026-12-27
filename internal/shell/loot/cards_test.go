@@ -9,6 +9,7 @@ import (
 
 func TestCardCatalog(t *testing.T) {
 	seen := map[string]bool{}
+	editions := [4]int{}
 	for i := range cards {
 		c := &cards[i]
 		for _, route := range c.Paths {
@@ -26,6 +27,7 @@ func TestCardCatalog(t *testing.T) {
 		if c.Step < 1 || c.Step > 4 {
 			t.Fatal("invalid step")
 		}
+		editions[c.Step-1]++
 		if c.Step == 4 {
 			if c.Next != "" || strings.Contains(c.HTML, "href=") {
 				t.Fatal("final card must end the trail")
@@ -33,6 +35,9 @@ func TestCardCatalog(t *testing.T) {
 		} else if next := Lookup(c.Next); next == nil || next.Step != c.Step+1 || !strings.Contains(c.Plain, c.Next) {
 			t.Fatalf("broken link in %s", c.Name)
 		}
+	}
+	if editions != [4]int{2, 2, 2, 2} {
+		t.Fatalf("each step needs one original and one B-side, got %v", editions)
 	}
 	photosSeen := map[string]bool{}
 	next := "/.env.bak"

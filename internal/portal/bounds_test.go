@@ -18,6 +18,7 @@ func TestPortalProjectionsBoundAttackerCardinality(t *testing.T) {
 		base := event.Entry{Time: "2026-07-09T18:00:00Z", EpochMs: 1, SrcIP: src, IP: src, Session: fmt.Sprintf("s-%d", i)}
 		o := base
 		o.Event = "SESSION_START"
+		o.Port = 443
 		ov.fold(o, p)
 		h := base
 		h.Event, h.Note = "HONEYTOKEN", "token-"+src
@@ -25,6 +26,11 @@ func TestPortalProjectionsBoundAttackerCardinality(t *testing.T) {
 		d := base
 		d.Event, d.URL = "DOWNLOAD_ATTEMPT", "https://example.invalid/"+src
 		pay.fold(d, p)
+	}
+	day := ov.days["2026-07-09"]
+	if !day.sourcesCapped || !ov.sourcesCapped || len(day.srcs) != maxProjectedSources ||
+		ov.portStats[443].Hits != maxProjectedSources+32 {
+		t.Fatal("capped counts must be labelled and include all service hits")
 	}
 	if len(ov.bySrc) != maxProjectedSources || len(ov.sigBySrc) != maxProjectedSources {
 		t.Fatalf("overview retained %d sources/signals, want %d", len(ov.bySrc), maxProjectedSources)

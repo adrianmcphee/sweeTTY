@@ -16,6 +16,9 @@
 #booth::backdrop{background:#000c}
 #booth>header,#booth>footer{display:flex;align-items:center;padding:11px 14px;gap:9px}
 #booth>header{font-weight:600;justify-content:space-between}
+#flip_card{margin-left:auto;color:#ffabdf}
+#flip_card[aria-pressed=true]{background:#ffabdf;color:#22144b}
+#booth>header{flex-wrap:wrap}
 #booth>footer{flex-wrap:wrap}
 #booth_next{margin-left:auto}
 #booth .iconbtn{font-size:19px}

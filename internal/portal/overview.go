@@ -11,7 +11,7 @@ import (
 
 // overviewSourceCap bounds the per-source rollup in the overview response. A busy
 // sensor accumulates a long tail of one-off scanners; the busiest few hundred are
-// what an operator reads, and the headline source count still reflects the total.
+// what an operator reads. A capped headline is a lower bound.
 const overviewSourceCap = 300
 
 // overviewSource is one attacker IP's footprint across the whole log: where it
@@ -94,6 +94,12 @@ var buildVersions = linkedVersions()
 // (store.go), so a request folds only the log's unread tail, never the whole
 // file.
 func (p *Portal) overview(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, p.overviewSnapshot())
+}
+
+// Construct a snapshot before writing. A slow reader must not hold up the
+// live rail or other dashboard views while the response drains.
+func (p *Portal) overviewSnapshot() map[string]any {
 	p.store.mu.Lock()
 	defer p.store.mu.Unlock()
 	p.syncStoreLocked()
@@ -116,27 +122,32 @@ func (p *Portal) overview(w http.ResponseWriter, _ *http.Request) {
 
 	// Whole-UTC-day counters for the live-feed stat cards, so they reflect the full
 	// log for today rather than the capped in-page event buffer the browser holds.
-	tSessions, tScans, tDownloads, tBait, tSrcs := o.today(time.Now().UTC().Format("2006-01-02"))
+	today := o.days[time.Now().UTC().Format(time.DateOnly)]
+	if today == nil {
+		today = &dayAgg{}
+	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
+	return map[string]any{
 		"totals": map[string]any{
-			"events":        o.events,
-			"sources":       len(o.order),
-			"sessions":      o.sessions,
-			"port_scans":    o.scans,
-			"credentials":   o.creds,
-			"http_requests": o.https,
-			"downloads":     o.downloads,
-			"exec":          o.execs,
-			"bait":          o.bait,
-			"user_agents":   len(o.uaStats),
+			"events":         o.events,
+			"sources":        len(o.order),
+			"sources_capped": o.sourcesCapped,
+			"sessions":       o.sessions,
+			"port_scans":     o.scans,
+			"credentials":    o.creds,
+			"http_requests":  o.https,
+			"downloads":      o.downloads,
+			"exec":           o.execs,
+			"bait":           o.bait,
+			"user_agents":    len(o.uaStats),
 		},
 		"today": map[string]any{
-			"sessions":   tSessions,
-			"sources":    tSrcs,
-			"downloads":  tDownloads,
-			"bait":       tBait,
-			"port_scans": tScans,
+			"sessions":       today.sessions,
+			"sources":        len(today.srcs),
+			"sources_capped": today.sourcesCapped,
+			"downloads":      today.downloads,
+			"bait":           today.bait,
+			"port_scans":     today.scans,
 		},
 		"by_port":     sortedPorts(o.portStats),
 		"surface":     p.surfaceServices(o.portStats),
@@ -148,7 +159,7 @@ func (p *Portal) overview(w http.ResponseWriter, _ *http.Request) {
 		"asn_active":  p.geo.AsnLoaded() > 0,
 		"version":     p.version,
 		"versions":    buildVersions,
-	})
+	}
 }
 
 // topSources returns the per-source rollup, busiest first (ties broken by most
