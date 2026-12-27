@@ -1116,11 +1116,11 @@ func (sh *Shell) iVault(args []string) int {
 	case "wallet", "balance", "balances", "bw":
 		sh.s.Writeln("Connecting to wallet daemon at 127.0.0.1:8332 ...")
 		sh.pause(700 * time.Millisecond)
-		sh.s.Writeln("Balance: 0 BTC. Last payment split five ways: Justin, JC, Chris, Joey, Lance.")
+		sh.s.Writeln("Balance: 0 BTC. Last purchase: Justin’s blue-tinted sunglasses, TRL, 1999.")
 	default:
 		sh.s.Writeln("Unlocking vault ...")
 		sh.pause(700 * time.Millisecond)
-		sh.s.Writeln("Password strings recovered: 0. No Strings Attached.")
+		sh.s.Writeln("Root access denied. Justin only shares the tips.")
 	}
 	sh.pause(900 * time.Millisecond)
 	sh.s.Writeln("")

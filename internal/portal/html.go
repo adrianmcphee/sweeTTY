@@ -275,6 +275,7 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 #ht_leader{margin-left:auto;border-left:1px solid var(--bd2);padding-left:22px;max-width:38%;overflow-wrap:anywhere}
 #ht_leader b{font:600 14px var(--sans);color:#fde68a}
 .jtrow{display:grid;grid-template-columns:125px minmax(110px,1fr) 92px minmax(140px,2fr) 80px;gap:14px;align-items:center;padding:13px 18px;font:12px var(--mono);color:var(--mut);border-bottom:1px solid var(--bd)}
+.jtline{display:block;color:#fcd78d;font:italic 12px var(--sans);margin-top:5px}
 .jtrow:hover{background:var(--panel2)}
 .jtrow button,.jtopen{color:#93c5fd;border:none;background:none;cursor:pointer;font:inherit;overflow-wrap:anywhere;text-align:left;padding:0}
 .jtrow button:hover{text-decoration:underline}
@@ -335,7 +336,7 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 <div class="navitem" data-view="sources"><span data-icon="sources"></span><span class="grow">Sources</span><span class="navbadge" id="nav_src">0</span></div>
 <div class="navitem" data-view="recon"><span data-icon="scan"></span><span class="grow">Recon</span></div>
 <div class="navitem" data-view="payloads"><span data-icon="downloads"></span><span class="grow">Payload pulls</span><span class="navbadge" id="nav_pl">0</span></div>
-<div class="navitem" data-view="honeytokens"><span data-icon="bait"></span><span class="grow">*NSYNC Reveals</span><span class="navbadge" id="nav_ht">0</span></div>
+<div class="navitem" data-view="honeytokens"><span data-icon="bait"></span><span class="grow">JT Reveals</span><span class="navbadge" id="nav_ht">0</span></div>
 <div class="navsec" id="consoles_sec" style="display:none">Consoles</div>
 <div id="consoles"></div>
 </nav>
@@ -361,7 +362,7 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 <div class="card statcard"><div class="top"><span class="ico t-blue" data-icon="sessions"></span><span class="lbl">Sessions</span></div><div class="num" id="s_sessions">0</div></div>
 <div class="card statcard"><div class="top"><span class="ico t-green" data-icon="ips"></span><span class="lbl">Unique sources</span></div><div class="num" id="s_ips">0</div></div>
 <div class="card statcard click" id="dl_card"><div class="top"><span class="ico t-red" data-icon="downloads"></span><span class="lbl">Payload pulls</span></div><div class="num" id="s_dl">0</div></div>
-<div class="card statcard click" id="bait_card"><div class="top"><span class="ico t-teal" data-icon="bait"></span><span class="lbl">*NSYNC Reveals</span></div><div class="num" id="s_ht">0</div></div>
+<div class="card statcard click" id="bait_card"><div class="top"><span class="ico t-teal" data-icon="bait"></span><span class="lbl">JT Reveals</span></div><div class="num" id="s_ht">0</div></div>
 <div class="card statcard click" id="scan_card"><div class="top"><span class="ico t-red" data-icon="scan"></span><span class="lbl">Port scans</span></div><div class="num" id="s_scans">0</div></div>
 </div>
 <div class="panel">
@@ -595,7 +596,7 @@ if(e.event==='SESSION_START'||e.event==='SESSION_END')scheduleActive();
 if(detailIP&&srcOf(e)===detailIP)scheduleDetailRefresh();
 }
 
-var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['*NSYNC Reveals','JT’s greatest hits · times in UTC']};
+var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['JT Reveals','Backstage with Justin, 1999 · times in UTC']};
 var curView='feed';
 function showView(name){
 curView=name;
@@ -859,7 +860,8 @@ var row=el('div','jtrow');
 row.appendChild(el('span',null,(r.time||'').slice(5,10)+' '+hms(r.time)));
 var ip=el('button',null,r.ip);ip.onclick=function(){openIP(r.ip);};row.appendChild(ip);
 row.appendChild(el('span','jtsvc',(r.protocol||'')+(r.port?':'+r.port:'')));
-var bait=el('span','jttoken',baitName(r.token));bait.title=r.token;row.appendChild(bait);
+var bait=el('span','jttoken',baitName(r.token));
+bait.appendChild(el('small','jtline',prizeLine(r.token)));bait.title=r.token;row.appendChild(bait);
 if(r.recorded){
 var play=el('button','jtplay','▶ Replay');
 play.title=r.session;play.onclick=function(){playCast(r.session);};row.appendChild(play);
@@ -878,7 +880,7 @@ if(!d.total){box.appendChild(el('div','empty','No reveals yet. Justin is still i
 var matches=[];
 if(htMode==='recent'){
 var recent=d.recent||[];
-matches=recent.filter(function(r){return htMatch([r.ip,r.protocol,r.port,r.token,baitName(r.token)].join(' '));});
+matches=recent.filter(function(r){return htMatch([r.ip,r.protocol,r.port,r.token,baitName(r.token),prizeLine(r.token)].join(' '));});
 box.appendChild(el('div','jtlabel','Latest '+recent.length+' reveals · UTC'));
 matches.forEach(function(r){box.appendChild(recentRow(r));});
 }else{
@@ -889,7 +891,7 @@ ch.onclick=function(){htSearch.value=htSearch.value===token?'':token;switchHits(
 chips.appendChild(ch);
 });
 box.appendChild(chips);
-matches=(d.sources||[]).filter(function(r){var tk=r.tokens||[];return htMatch([r.ip,r.country,tk.join(' '),tk.map(baitName).join(' ')].join(' '));});
+matches=(d.sources||[]).filter(function(r){var tk=r.tokens||[];return htMatch([r.ip,r.country,tk.join(' '),tk.map(baitName).join(' '),tk.map(prizeLine).join(' ')].join(' '));});
 box.appendChild(el('div','jtlabel',matches.length+' sources · all-time counts'+(d.sources_capped?' · source limit reached':'')));
 matches.slice(0,htLimit).forEach(function(r){box.appendChild(htRow(r));});
 if(matches.length>htLimit){var more=el('button','fbtn','Show more');more.id='ht_more';more.onclick=function(){htLimit+=100;renderHoneytokens();};box.appendChild(more);}
@@ -1360,7 +1362,7 @@ var suppressNotify=false,sseStarted=false,suppressT=0;
 // that drives the Sources and Recon views and the port-scan stat card.
 var overview=null,overviewT=0;
 var NOTABLE={DOWNLOAD_ATTEMPT:1,EXEC_ATTEMPT:1,HONEYTOKEN:1};
-var LABELS={DOWNLOAD_ATTEMPT:'Payload pull',EXEC_ATTEMPT:'Exec attempt',HONEYTOKEN:'*NSYNC Reveal'};
+var LABELS={DOWNLOAD_ATTEMPT:'Payload pull',EXEC_ATTEMPT:'Exec attempt',HONEYTOKEN:'JT Reveal'};
 function labelOf(ev){return LABELS[ev]||ev;}
 
 // flashColor turns an event colour into the translucent tint a new row briefly
@@ -1408,12 +1410,14 @@ if(NOTABLE[e.event]){toast({icon:'downloads',event:e.event,title:labelOf(e.event
 // burst, and an upbeat synthesized riff when sound is on.
 // Match the console punchline to the bait the visitor actually opened.
 function prizeLine(token){
-if(token==='web-backup:/backup.sql'||token==='vault:vault')return 'No Strings Attached.';
-if(token==='web-backup:/backup.zip')return 'Bye Bye Bye.';
-if(token==='jt-reveal:wp-admin-backup')return 'Five admins. One boy band.';
-if(token==='jt-reveal:wp-admin')return 'Justin got the password reset.';
-if(token.startsWith('loot-grab:'))return 'One JPEG. Five-part harmony.';
-if(token.startsWith('vault:'))return 'The royalties went five ways.';
+if(/^web-backup:\/(backup|db|database)\.sql$/.test(token))return 'Every. Single. Tip.';
+if(/^web-backup:\/(backup\.(zip|tar\.gz)|site\.zip)$/.test(token))return 'Insufficient volume.';
+if(token==='jt-reveal:wp-admin-backup')return 'Justin’s 1999 desktop restored.';
+if(token==='jt-reveal:wp-admin')return 'Someone picked up the phone.';
+if(token.startsWith('loot-grab:'))return 'Justin Timberlake saved to disk.';
+if(/^vault:(wallet|balance|balances|bw)$/.test(token))return 'Justin bought the blue shades.';
+if(/^web-backup:\/\.env\.(save|orig)$/.test(token))return 'Justin sent the whole head.';
+if(token.startsWith('vault:')||token.startsWith('web-backup:/wp-config.')||token==='web-backup:/.env.old'||token==='web-backup:/.env~')return 'Justin only shares the tips.';
 return 'It’s gonna be MAAIIII.';
 }
 var lastPrize=0;

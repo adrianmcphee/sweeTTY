@@ -164,7 +164,7 @@ Both halves are operator-replaceable. The reveal art is the payoff: drop any num
 
 The shell history on the first host points to a recovery-codes photo. Opening the planted image in the terminal gives a colour portrait. Reading it with `base64` gives the real JPEG. The fake wallet and vault lead to the same prize.
 
-Across HTTP profiles, `/.env` hints at a backup. The \*NSYNC Recovery Wizard answers “Who’s got root?” with a portrait and “It’s gonna be MAAIIII.” Database and ZIP backups have their own punchlines. Each backup GET counts as a reveal. The breadcrumb, HEAD requests and normal health checks stay quiet. On the WordPress skin, the third login attempt opens the fake admin area. The first and third admin page views each earn their own reveal, once per tier per tracked source.
+Across HTTP profiles, `/.env` hints at a backup. Justin Timberlake’s backstage backup answers “Who’s got root?” with a portrait and “It’s gonna be MAAIIII.” “View highlights” opens a 1999 hair joke. A ZIP leads to a final refusal at the roots. All links stay on the decoy. Each backup GET counts as a reveal. The breadcrumb, HEAD requests and normal health checks stay quiet. On the WordPress skin, the third login attempt opens the fake admin area. The first and third admin page views each earn their own reveal, once per tier per tracked source.
 
 ## Management portal
 
@@ -174,7 +174,7 @@ Through the tunnel you get:
 
 - A **live feed** of events streamed over Server-Sent Events, colour-coded by type, with stat cards for sessions, unique sources, download attempts, and bait tripped.
 - A **Sources** view ranking every host that has touched the honeypot, tagging each with an assessed kind (loader, brute-force, scanner, or a tentative human) and a returning-visitor badge, filterable to returning visitors, bots, humans, or the service they hit.
-- **\*NSYNC Reveals** shows the most successful bait and the 32 newest hits. Search by IP or token, group by source, and replay a session while its recording is retained. The health indicator opens Recon and reports the listener count. The dashboard also shows the running Go and linked module versions.
+- **JT Reveals** shows the most successful bait and the 32 newest hits. Search by IP or token, group by source, and replay a session while its recording is retained. The health indicator opens Recon and reports the listener count. The dashboard also shows the running Go and linked module versions.
 - An **Exposed services** panel showing the sensor's own attack surface: every open service with its public port, protocol, persona, live hit and scan counts, and whether it is actually serving, so you see what is exposed even before anything probes it. Click a service (or pick it from the service dropdown) to narrow the Sources list to just that protocol, with a summary line giving the human, bot, and scanner split, so a question like "the telnet attackers, which were human and which were bots" reads off directly.
 - **Per-IP drill-down**: click any event or source to see that IP's assessment first (the bot/human verdict with the evidence behind it, a phase ribbon from recon to exploit, and a timeline of its visits), then its sessions, credentials tried, commands run, download attempts, and full chronological transcript.
 - **Session replay**: where `record_dir` is set, recorded sessions get a replay link that plays the captured terminal back inline.

@@ -358,7 +358,12 @@ func (pr *Protocol) respond(s *server.Session, method, path, body string) (strin
 	if resp, delay, ok := pr.tryExploit(s, method, path, body); ok {
 		return resp, delay
 	}
-	if resp, ok := pr.backup(s, method, pathOnly(path)); ok {
+	route := pathOnly(path)
+	if resp, ok := pr.backup(s, method, route); ok {
+		// One bounded disk wait per backup. No delay on probes or breadcrumbs.
+		if method == "GET" && route != "/.env" {
+			return resp, 650 * time.Millisecond
+		}
 		return resp, 0
 	}
 	switch pr.style {
@@ -462,6 +467,9 @@ func (pr *Protocol) respondWordPress(s *server.Session, srcIP, method, path, bod
 				s.LogHoneytoken(token, "wordpress break-in reveal ("+r+")")
 			}
 			page := wpSecretsPage(pr.persona)
+			if route == "/wp-admin/restore.php" && r == "first" {
+				page = strings.Replace(page, wpRestoreLink, wpDiskLink, 1)
+			}
 			if r == "deep" {
 				page = wpBackupPage(pr.persona)
 			}
@@ -588,6 +596,11 @@ func wpLoggedInCookie(p *persona.Persona) string {
 		"=admin%7C9999999999%7Chash; path=/; HttpOnly"
 }
 
+const (
+	wpRestoreLink = `<a href="/wp-admin/restore.php">Restore Justin’s desktop</a>`
+	wpDiskLink    = `<a href="/wp-admin/disk2.php">Insert disk 2</a>`
+)
+
 // wpSecretsPage is the dashboard a broken-in attacker lands on: just enough
 // wp-admin chrome to read as real, wrapped around the reveal.
 func wpSecretsPage(p *persona.Persona) string {
@@ -601,17 +614,19 @@ func wpSecretsPage(p *persona.Persona) string {
 body{margin:0;background:#1d2327;color:#f0f0f1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:13px}
 #wpwrap{padding:20px}
 h1{font-weight:400;font-size:23px;margin:0 0 8px}
-.caca{overflow:auto}
+a{color:#8ed4ff}.caca{overflow:auto}
 </style>
 </head>
 <body class="wp-admin wp-core-ui">
 <div id="wpwrap">
 <h1>Dashboard</h1>
-<p>Howdy, admin. Your password reset request has been sent to Justin@nsync.invalid.</p>
+<p>Howdy, Justin Timberlake. Your AOL password reset is on hold.</p>
+<p>Someone picked up the phone.</p>
+<p>%s</p>
 <div class="caca">%s</div>
 </div>
 </body>
-</html>`, html.EscapeString(p.Hostname), jtArtBody)
+</html>`, html.EscapeString(p.Hostname), wpRestoreLink, jtArtBody)
 }
 
 // wpBackupPage is the deeper reveal, shown after repeated post-break-in
@@ -627,14 +642,16 @@ func wpBackupPage(p *persona.Persona) string {
 body{margin:0;background:#1d2327;color:#f0f0f1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:13px}
 #wpwrap{padding:20px}
 h1{font-weight:400;font-size:23px;margin:0 0 8px}
-.caca{overflow:auto}
+a{color:#8ed4ff}.caca{overflow:auto}
 </style>
 </head>
 <body class="wp-admin wp-core-ui">
 <div id="wpwrap">
 <h1>Backups</h1>
-<p>Restore complete. Five administrators recovered: Justin, JC, Chris, Joey and Lance.</p>
-<p>Your role: Subscriber.</p>
+<p>Justin Timberlake’s desktop restored from 1999.</p>
+<p>Recovered 1 file: <b>My Documents&#92;TRL&#92;justin_final_FINAL_frosted.jpg</b></p>
+<p>Justin’s role: Administrator. Your role: Fan Club Member.</p>
+<p><a href="/backup.sql">View Justin’s highlights</a></p>
 <div class="caca">%s</div>
 </div>
 </body>

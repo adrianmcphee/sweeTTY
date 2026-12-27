@@ -60,7 +60,7 @@ func TestWPLoginRevealsOnlyAfterWork(t *testing.T) {
 	if !strings.HasPrefix(resp, "HTTP/1.1 200") {
 		t.Fatalf("wp-admin after break-in should be 200: %q", firstLine(resp))
 	}
-	if !strings.Contains(resp, "Justin@nsync.invalid") {
+	if !strings.Contains(resp, "Justin Timberlake") {
 		t.Fatalf("dashboard chrome is missing: %q", firstLine(resp))
 	}
 	if !strings.Contains(resp, jtArtBody) {
@@ -133,7 +133,25 @@ func TestWPDeepReveal(t *testing.T) {
 		}
 	}
 	resp, _ := pr.respondWordPress(nil, src, "GET", "/wp-admin/", "")
-	if !strings.Contains(resp, "Justin, JC, Chris, Joey and Lance") || !strings.Contains(resp, "Subscriber") || !strings.Contains(resp, jtBackupBody) {
+	if !strings.Contains(resp, "Justin Timberlake’s desktop") || !strings.Contains(resp, "Fan Club Member") || !strings.Contains(resp, jtBackupBody) {
 		t.Fatalf("deep reveal not shown after %d views: %q", wpDeepAfter, firstLine(resp))
+	}
+}
+
+func TestJustinRestoreLinks(t *testing.T) {
+	pr := New(nil, persona.Generate(), "wordpress").(*Protocol)
+	const ip = "192.0.2.10"
+	for range wpBreakInAfter {
+		pr.wpLetIn(ip)
+	}
+	for _, step := range []struct{ route, want string }{
+		{"/wp-admin/", wpRestoreLink},
+		{"/wp-admin/restore.php", wpDiskLink},
+		{"/wp-admin/disk2.php", "justin_final_FINAL_frosted.jpg"},
+	} {
+		resp, _ := pr.respondWordPress(nil, ip, "GET", step.route, "")
+		if !strings.Contains(resp, step.want) {
+			t.Fatalf("missing link or image for %s", step.route)
+		}
 	}
 }

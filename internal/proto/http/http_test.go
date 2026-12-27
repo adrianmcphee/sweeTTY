@@ -393,11 +393,13 @@ func TestBackupRevealAcrossProfiles(t *testing.T) {
 				wantLine := "It’s gonna be MAAIIII."
 				switch route {
 				case "/backup.sql":
-					wantLine = "No Strings Attached."
+					wantLine = "Every. Single. Tip."
 				case "/backup.zip":
-					wantLine = "Bye Bye Bye."
+					wantLine = "Insufficient volume."
+				case "/wp-config.php.bak":
+					wantLine = "Justin only shares the tips."
 				}
-				if !strings.Contains(resp, "*NSYNC") || !strings.Contains(resp, wantLine) ||
+				if !strings.Contains(resp, "Justin Timberlake") || !strings.Contains(resp, wantLine) ||
 					!strings.Contains(resp, "data:image/jpeg;base64,/9j/") || strings.Contains(resp, "untrusted") || len(resp) > 80<<10 {
 					t.Fatalf("unexpected backup body on %s", route)
 				}
@@ -420,5 +422,29 @@ func TestBackupRevealAcrossProfiles(t *testing.T) {
 				t.Fatalf("got %d hits, want %d", hits, want)
 			}
 		})
+	}
+}
+
+func TestJustinBackupTrail(t *testing.T) {
+	pr := New(nil, testPersona(), "wordpress").(*Protocol)
+	for _, item := range []struct{ route, next string }{
+		{"/.env.bak", "/backup.sql"}, {"/backup.sql", "/backup.zip"},
+		{"/backup.zip", "/.env.old"}, {"/.env.old", ""},
+		{"/.env.save", "/backup.sql"}, {"/.env.orig", "/backup.sql"},
+		{"/database.sql", "/backup.zip"}, {"/db.sql", "/backup.zip"},
+		{"/backup.tar.gz", "/.env.old"}, {"/site.zip", "/.env.old"},
+		{"/.env~", ""}, {"/wp-config.php.old", ""},
+	} {
+		resp, wait := pr.respond(nil, "GET", item.route+"?discard=this", "")
+		if !strings.Contains(resp, "Justin Timberlake") || strings.Contains(resp, "discard") || strings.Contains(resp, "<script") ||
+			wait <= 0 || wait > time.Second {
+			t.Fatalf("unexpected page or delay for %s", item.route)
+		}
+		if item.next == "" && strings.Contains(resp, "href=") || item.next != "" && !strings.Contains(resp, `href="`+item.next+`"`) {
+			t.Fatalf("unexpected link for %s", item.route)
+		}
+		if _, wait := pr.respond(nil, "HEAD", item.route, ""); wait != 0 {
+			t.Fatal("delayed HEAD")
+		}
 	}
 }

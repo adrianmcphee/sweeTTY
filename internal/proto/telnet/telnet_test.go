@@ -748,7 +748,7 @@ func TestBaitImageRevealsTheGag(t *testing.T) {
 func TestHoneytokenVaultIsTracked(t *testing.T) {
 	h, p := setup(t, "ubuntu")
 	login(t, h, p, "root")
-	if out := run(h, "vault"); !strings.Contains(out, "No Strings Attached.") {
+	if out := run(h, "vault"); !strings.Contains(out, "Justin only shares the tips.") {
 		t.Fatal("missing vault reveal")
 	}
 	e, ok := h.WaitEvent("HONEYTOKEN", 3*time.Second)
