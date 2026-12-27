@@ -11,6 +11,7 @@ package portal
 const dashboardHTML = `<!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="utf-8">
+<title>sweeTTY · Sensor console</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <style>
@@ -258,6 +259,70 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 @keyframes capblink{0%,100%{opacity:.3}50%{opacity:.85}}
 
 @media(max-width:1100px){#app{grid-template-columns:64px 1fr}.brand .bt,.brand .bs,.navitem .grow,.navbadge,.navsec,.logoutbtn span:not([data-icon]){display:none}.navitem,.logoutbtn{justify-content:center;gap:0}.recon{grid-template-columns:1fr}}
+#app{height:100dvh;grid-template-rows:minmax(0,1fr)}
+#main,#content,.view,.panel{min-width:0}
+#sensor_status{color:#5eead4;font-size:12px;background:#10231f;border:1px solid #1e453d;padding:6px 11px;border-radius:20px;cursor:pointer}
+#sensor_status.warn{color:#fecaca;background:#331919;border-color:#713434}
+#sensor_build{font:12px var(--mono);color:var(--mut);padding:10px 0;overflow-wrap:anywhere}
+#sensor_build:empty{display:none}
+#view_honeytokens .panel{overflow:hidden}
+.jthero{display:flex;align-items:center;gap:22px;padding:20px 24px;background:linear-gradient(100deg,#302619,#1e1b19 38%,#161618);border-bottom:1px solid #443320}
+.jthero img{width:74px;height:84px;object-fit:cover;object-position:top;border-radius:7px;transform:rotate(-5deg);border:3px solid #fef3c7;box-shadow:0 6px 14px #0006}
+.jthero .m{display:flex;flex-direction:column;gap:4px;min-width:0}
+.jthero b{font-size:26px;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.jthero .m:first-of-type b{color:#fcd34d}
+.jthero .m span,.jtlabel{color:#c6bbb1;text-transform:uppercase;letter-spacing:.1em;font-size:10px;font-weight:600}
+#ht_leader{margin-left:auto;border-left:1px solid var(--bd2);padding-left:22px;max-width:38%;overflow-wrap:anywhere}
+#ht_leader b{font:600 14px var(--sans);color:#fde68a}
+.jtrow{display:grid;grid-template-columns:125px minmax(110px,1fr) 92px minmax(140px,2fr) 80px;gap:14px;align-items:center;padding:13px 18px;font:12px var(--mono);color:var(--mut);border-bottom:1px solid var(--bd)}
+.jtrow:hover{background:var(--panel2)}
+.jtrow button,.jtopen{color:#93c5fd;border:none;background:none;cursor:pointer;font:inherit;overflow-wrap:anywhere;text-align:left;padding:0}
+.jtrow button:hover{text-decoration:underline}
+.jtrow .jttoken{color:var(--fg);font:500 13px var(--sans);overflow-wrap:anywhere}
+.jtrow .jtsvc{color:#5eead4}
+.jtrow .jtplay{color:#fde68a;font:600 12px var(--sans);border:1px solid #584524;padding:5px 9px;border-radius:7px;text-align:center;background:#292217}
+#htview .htrow{width:100%;border:0;border-bottom:1px solid var(--bd);background:none;text-align:left;font:inherit}
+#htview .htrow:hover{background:var(--panel2)}
+#htview .hip{overflow-wrap:anywhere}
+#htview .chips{max-height:160px;overflow:auto}
+#htview .chip{cursor:pointer;overflow-wrap:anywhere;text-align:left}
+#htview .chip:hover{border-color:#fbbf24}
+.jtlabel{padding:12px 18px;background:#0f0f11;color:var(--mut)}
+#ht_search{margin-left:auto;max-width:100%}
+#ht_more{margin:12px}
+#term canvas{display:block;image-rendering:pixelated;max-width:100%}
+@media(max-width:940px){
+#topbar .ts,#clock{display:none}
+.jtrow{grid-template-columns:1fr 1fr auto;gap:6px 12px}
+.jtrow .jttoken{grid-column:span 2}
+.jthero{padding:16px;gap:15px;flex-wrap:wrap}
+#ht_leader{max-width:100%;border:0;padding:0;margin:0}
+}
+@media(max-width:680px){
+#app{grid-template-columns:48px minmax(0,1fr)}
+#sidebar nav{padding:4px}
+#content{padding:10px}
+#topbar{padding:0 10px;gap:8px;height:52px}
+#topbar .tt{font-size:14px}
+#build_ver,#conn_t,.jthero img,.brand{display:none}
+#sensor_status{font-size:11px;padding:5px 7px}
+.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.statcard{padding:9px}
+.statcard .ico{display:none}
+.statcard .num{font-size:20px;margin-top:5px}
+.jthero{gap:12px;padding:12px}
+.jthero b{font-size:21px}
+#ht_search{width:100%;min-width:0}
+.jtrow{padding:12px;grid-template-columns:minmax(0,1fr) auto}
+.jtrow .jttoken{grid-column:auto}
+.jtrow .jtsvc{grid-row:1;grid-column:2}
+.jtrow button:first-of-type{grid-column:span 2}
+#htview .htrow{flex-wrap:wrap;gap:8px}
+#htview .htk{flex-basis:100%}
+.row{flex-wrap:wrap;gap:6px}
+.row .msg{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#splash,#jtflash.on,#confetti.on{display:none}}
 </style></head>
 <body>
 <div id="app">
@@ -279,6 +344,7 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 <header id="topbar">
 <div><div class="tt" id="view_title">Live feed</div><div class="ts" id="view_sub">streaming events as they arrive</div></div>
 <div class="sp"></div>
+<button id="sensor_status" title="Inspect services and build" hidden></button>
 <button class="sndbtn" id="sndbtn" data-icon="soundoff" title="Sound alerts off"></button>
 <span class="clock" id="build_ver" title="build version"></span>
 <span class="clock" id="clock"></span>
@@ -339,12 +405,22 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 
 <section class="view" id="view_honeytokens">
 <div class="panel">
-<div class="panelhead"><span data-icon="bait"></span>90s JT Reveals<span class="sp" style="flex:1"></span><span class="count" id="htv_count">0</span></div>
+<div class="jthero"><img src="/dashboard/jt-prize.jpg" alt="">
+<div class="m"><b id="htv_count">0</b><span>Reveals</span></div>
+<div class="m"><b id="ht_unique">0</b><span>Sources</span></div>
+<div class="m"><b id="ht_baits">0</b><span>Baits</span></div>
+<div class="m" id="ht_leader"><span>Top bait</span><b id="ht_top">Waiting for a bite</b></div></div>
+<div class="filterbar">
+<button class="fbtn active" id="ht_recent">Latest</button>
+<button class="fbtn" id="ht_sources">By source</button>
+<input class="fsearch" id="ht_search" type="search" aria-label="Filter reveals" placeholder="Filter by IP or bait" autocomplete="off">
+</div>
 <div class="scroll" id="htview"></div>
 </div>
 </section>
 
 <section class="view" id="view_recon">
+<div id="sensor_build"></div>
 <div class="cards">
 <div class="card statcard"><div class="top"><span class="ico t-red" data-icon="scan"></span><span class="lbl">Port scans</span></div><div class="num" id="r_scans">0</div></div>
 <div class="card statcard"><div class="top"><span class="ico t-blue" data-icon="ips"></span><span class="lbl">Countries</span></div><div class="num" id="r_countries">0</div></div>
@@ -422,7 +498,12 @@ if(first>=0&&first===last)return addr.slice(0,last);
 return addr;
 }
 function srcOf(e){return e.src_ip||hostOnly(e.ip)||'';}
-function svcOf(e){if(!e.protocol&&!e.port)return '';return (e.protocol||'?')+(e.port?':'+e.port:'');}
+function publicPort(port){
+var services=overview&&overview.surface||[];
+for(var i=0;i<services.length;i++)if(services[i].port===port)return services[i].public_port||port;
+return port;
+}
+function svcOf(e){if(!e.protocol&&!e.port)return '';return (e.protocol||'?')+(e.port?':'+publicPort(e.port):'');}
 function hms(t){return t?String(t).slice(11,19):'';}
 function summary(e){
 if(e.message)return e.message;
@@ -502,7 +583,7 @@ bumpUnseen();
 // so refresh promptly on it too, keeping the cards in step with the confetti/flash
 // instead of lagging up to the poll interval. High-volume events stay on the timer.
 if(curView==='sources'||curView==='recon'||NOTABLE[e.event])scheduleOverview();
-if(curView==='honeytokens'&&e.event==='HONEYTOKEN')loadHoneytokens();
+if(curView==='honeytokens'&&e.event==='HONEYTOKEN'&&!htTimer)htTimer=setTimeout(function(){htTimer=0;loadHoneytokens();},700);
 if(curView==='payloads'&&e.event==='DOWNLOAD_ATTEMPT')loadPayloads();
 // Update the live rail the instant an event streams, from the event's own data, so
 // a new session pops in immediately rather than waiting on the poll; scheduleActive
@@ -514,7 +595,7 @@ if(e.event==='SESSION_START'||e.event==='SESSION_END')scheduleActive();
 if(detailIP&&srcOf(e)===detailIP)scheduleDetailRefresh();
 }
 
-var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['90s JT Reveals','attackers who dug far enough to hit a Justin Timberlake reveal']};
+var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['90s JT Reveals','all-time bait activity · times in UTC']};
 var curView='feed';
 function showView(name){
 curView=name;
@@ -631,7 +712,7 @@ var cd=el('span','bd');cd.style.background=r.scanned?'#f87171':var_acc;c.appendC
 c.appendChild(el('span','bn',(r.events||0)+' ev'));
 div.appendChild(c);
 var det=(r.protocols||[]).join(', ');
-if(r.ports&&r.ports.length)det+=(det?'   ':'')+r.ports.map(function(x){return ':'+x;}).join(' ');
+if(r.ports&&r.ports.length)det+=(det?'   ':'')+r.ports.map(function(x){return ':'+publicPort(x);}).join(' ');
 if(r.scanned)det+='   · scanned';
 div.appendChild(el('span','msg',det));
 var rb=el('span','retbadge');if(r.returning){rb.textContent='↩'+(r.visits||2);rb.title=(r.visits||2)+' visits';}div.appendChild(rb);
@@ -734,51 +815,96 @@ var sc=statScope==='all'?(overview.totals||{}):(overview.today||{});
 setNum('s_sessions',sc.sessions||0);setNum('s_ips',sc.sources||0);setNum('s_dl',sc.downloads||0);
 setNum('s_ht',sc.bait||0);setNum('s_scans',sc.port_scans||0);setNum('nav_ht',sc.bait||0);setNum('nav_pl',sc.downloads||0);
 var bv=document.getElementById('build_ver');if(bv&&overview.version)bv.textContent=overview.version;
+var surf=overview.surface||[],up=surf.filter(function(x){return x.listening;}).length;
+var sensor=document.getElementById('sensor_status');
+sensor.hidden=!surf.length;sensor.classList.toggle('warn',up!==surf.length);
+sensor.textContent=up+'/'+surf.length+' listening';
+var versions=overview.versions||{};
+var stamp=Object.keys(versions).map(function(k){return k==='Go'?versions[k]:k+' '+versions[k];}).join('  ·  ');
+document.getElementById('sensor_build').textContent=stamp;
+sensor.title='Inspect listener status in Recon. '+stamp;
 populateCountryFilter(overview.sources||[]);
 populateProtoFilter(overview.surface||[]);
 if(curView==='sources')renderSources();
 if(curView==='recon')renderRecon();
 }
 
+var htData=null,htMode='recent',htTimer=0,htSeq=0,htLimit=100;
+var htSearch=document.getElementById('ht_search'),htRecent=document.getElementById('ht_recent'),htSources=document.getElementById('ht_sources');
 function loadHoneytokens(){
+var seq=++htSeq;
 fetch('/dashboard/honeytokens',{credentials:'same-origin'})
-.then(function(r){return r.json();})
-.then(renderHoneytokens).catch(function(){});
+.then(function(r){if(!r.ok)throw Error();return r.json();})
+.then(function(d){if(seq===htSeq){htData=d;renderHoneytokens();}})
+.catch(function(){if(seq===htSeq)document.getElementById('htview').textContent='Could not refresh reveals. Reopen this view to retry.';});
 }
-function renderHoneytokens(d){
-var box=document.getElementById('htview');
+function baitName(token){
+var parts=token.split(':'),name=parts.slice(1).join(':');
+if(token==='jt-reveal:wp-admin')return 'WordPress admin';
+if(token==='jt-reveal:wp-admin-backup')return 'WordPress backups';
+var kinds={'web-backup':'Web backup','loot-view':'Photo opened','loot-grab':'Photo copied','ascii-view':'Image viewer','vault':'Vault'};
+return kinds[parts[0]]&&name?kinds[parts[0]]+' · '+name:token;
+}
+function htMatch(text){return text.toLowerCase().indexOf(htSearch.value.trim().toLowerCase())!==-1;}
+function switchHits(mode){
+htMode=mode;htLimit=100;
+htRecent.classList.toggle('active',mode==='recent');htSources.classList.toggle('active',mode==='sources');
+document.getElementById('htview').scrollTop=0;renderHoneytokens();
+}
+htRecent.onclick=function(){switchHits('recent');};
+htSources.onclick=function(){switchHits('sources');};
+htSearch.oninput=function(){switchHits(htMode);};
+function recentRow(r){
+var row=el('div','jtrow');
+row.appendChild(el('span',null,(r.time||'').slice(5,10)+' '+hms(r.time)));
+var ip=el('button',null,r.ip);ip.onclick=function(){openIP(r.ip);};row.appendChild(ip);
+row.appendChild(el('span','jtsvc',(r.protocol||'')+(r.port?':'+r.port:'')));
+var bait=el('span','jttoken',baitName(r.token));bait.title=r.token;row.appendChild(bait);
+if(r.recorded){
+var play=el('button','jtplay','▶ Replay');
+play.title=r.session;play.onclick=function(){playCast(r.session);};row.appendChild(play);
+}
+return row;
+}
+function renderHoneytokens(){
+if(!htData)return;
+var d=htData,box=document.getElementById('htview'),pos=box.scrollTop;
+var byTok=d.by_token||{},toks=Object.keys(byTok).sort(function(a,b){return byTok[b]-byTok[a];});
+setNum('htv_count',d.total||0);setNum('ht_unique',(d.unique_srcs||0)+(d.sources_capped?'+':''));
+setNum('ht_baits',toks.length+(d.tokens_capped?'+':''));
+setNum('ht_top',toks.length?baitName(toks[0])+'  ×'+byTok[toks[0]]:'Waiting for a bite');
 box.textContent='';
-var srcs=d.sources||[];
-setNum('htv_count',srcs.length);
-var bar=el('div','htbar');
-bar.appendChild(metric(d.total||0,'triggers'));
-bar.appendChild(metric(d.unique_srcs||0,'sources'));
-var geo=el('div','m');geo.appendChild(el('b',null,d.geo_active?'on':'off'));geo.appendChild(el('span',null,'country db'));
-bar.appendChild(geo);
-box.appendChild(bar);
-var byTok=d.by_token||{};
-var toks=Object.keys(byTok).sort(function(a,b){return byTok[b]-byTok[a];});
-if(toks.length){
+if(!d.total){box.appendChild(el('div','empty','No reveals yet. The backup singer is on standby.'));return;}
+var matches=[];
+if(htMode==='recent'){
+var recent=d.recent||[];
+matches=recent.filter(function(r){return htMatch([r.ip,r.protocol,r.port,r.token,baitName(r.token)].join(' '));});
+box.appendChild(el('div','jtlabel','Latest '+recent.length+' reveals · UTC'));
+matches.forEach(function(r){box.appendChild(recentRow(r));});
+}else{
 var chips=el('div','chips');
-for(var i=0;i<toks.length;i++){
-var ch=el('span','chip');
-ch.appendChild(el('span','ck',toks[i]));
-ch.appendChild(el('b',null,'x'+byTok[toks[i]]));
+toks.forEach(function(token){
+var ch=el('button','chip');ch.appendChild(el('span','ck',baitName(token)));ch.appendChild(el('b',null,'×'+byTok[token]));
+ch.onclick=function(){htSearch.value=htSearch.value===token?'':token;switchHits('sources');};
 chips.appendChild(ch);
-}
+});
 box.appendChild(chips);
+matches=(d.sources||[]).filter(function(r){var tk=r.tokens||[];return htMatch([r.ip,r.country,tk.join(' '),tk.map(baitName).join(' ')].join(' '));});
+box.appendChild(el('div','jtlabel',matches.length+' sources · all-time counts'+(d.sources_capped?' · source limit reached':'')));
+matches.slice(0,htLimit).forEach(function(r){box.appendChild(htRow(r));});
+if(matches.length>htLimit){var more=el('button','fbtn','Show more');more.id='ht_more';more.onclick=function(){htLimit+=100;renderHoneytokens();};box.appendChild(more);}
 }
-if(!srcs.length){box.appendChild(el('div','empty','No JT reveals yet. Attackers have to dig to the loot first.'));return;}
-for(var j=0;j<srcs.length;j++)box.appendChild(htRow(srcs[j]));
+if(!matches.length)box.appendChild(el('div','empty','No matches in this view.'));
+box.scrollTop=pos;
 }
 function metric(v,label){var m=el('div','m');m.appendChild(el('b',null,v));m.appendChild(el('span',null,label));return m;}
 function htRow(s){
-var div=el('div','htrow');
+var div=el('button','htrow');
 div.appendChild(el('span','hc','x'+s.count));
 div.appendChild(el('span','hip',s.ip));
 var g=el('span','geotag');g.appendChild(el('span','tag',s.country||s.scope||'?'));
 div.appendChild(g);
-var when=hms(s.last_seen),tk=(s.tokens||[]).join(', ');
+var when=hms(s.last_seen),tk=(s.tokens||[]).map(baitName).join(', ');
 div.appendChild(el('span','htk',tk+(when?'   '+when:'')));
 div.addEventListener('click',function(){openIP(s.ip);});
 return div;
@@ -956,7 +1082,7 @@ sect('Credentials ('+creds.length+')');
 if(!creds.length)detailBody.appendChild(el('div','item muted','none'));
 for(var b=0;b<creds.length;b++){
 var c=creds[b],txt=(c.username||'')+' / '+(c.password||'');
-if(c.protocol)txt+='   ['+c.protocol+(c.port?':'+c.port:'')+']';
+if(c.protocol)txt+='   ['+c.protocol+(c.port?':'+publicPort(c.port):'')+']';
 detailBody.appendChild(el('div','item',txt));
 }
 sect('Commands ('+cmds.length+')');
@@ -1001,9 +1127,10 @@ it.appendChild(rp);
 var replayEl=document.getElementById('replay');
 var replayBox=replayEl.querySelector('.replaybox');
 var termEl=document.getElementById('term');
-var replayActive=false;
+var replayActive=false,replayGeneration=0;
 var liveES=null;
 function closeTheater(){
+replayGeneration++;
 replayActive=false;
 if(liveES){liveES.close();liveES=null;}
 replayEl.classList.remove('open');
@@ -1022,13 +1149,49 @@ document.getElementById('replay_kind').textContent=kind;
 termEl.textContent='';
 replayEl.classList.add('open');
 }
-function appendTerm(d,input){
-var t=cleanTerm(d);if(!t)return false;
-var atBottom=termEl.scrollHeight-termEl.scrollTop-termEl.clientHeight<40;
-if(input){var sp=document.createElement('span');sp.className='ti';sp.textContent=t;termEl.appendChild(sp);}
-else termEl.appendChild(document.createTextNode(t));
-if(atBottom)termEl.scrollTop=termEl.scrollHeight;
+// Render only the embedded half-block format. Every other escape is
+// stripped, and no captured markup, URL or terminal instruction runs.
+function palette(n){
+if(n<16||n>255)return '#111';
+if(n>=232){var grey=8+10*(n-232);return 'rgb('+[grey,grey,grey]+')';}
+n-=16;var cube=[0,95,135,175,215,255];
+return 'rgb('+[cube[Math.floor(n/36)],cube[Math.floor(n/6)%6],cube[n%6]]+')';
+}
+function paintBlocks(line){
+if(line.length>4096||line.indexOf('▀')<0||termEl.childElementCount>1024)return false;
+var cells=Array.from(line.matchAll(/\x1b\[38;5;(\d{1,3});48;5;(\d{1,3})m▀/g));
+if(cells.length<32||cells.length>120||cleanTerm(line)!=='▀'.repeat(cells.length))return false;
+var canvas=el('canvas');canvas.width=cells.length;canvas.height=2;
+canvas.style.width=(cells.length*5)+'px';
+var ctx=canvas.getContext('2d');if(!ctx)return false;
+cells.forEach(function(c,i){
+ctx.fillStyle=palette(+c[1]);ctx.fillRect(i,0,1,1);
+ctx.fillStyle=palette(+c[2]);ctx.fillRect(i,1,1,1);
+});
+termEl.appendChild(canvas);
 return true;
+}
+function appendTerm(d,input){
+if(typeof d!=='string'||!d)return false;
+var atBottom=termEl.scrollHeight-termEl.scrollTop-termEl.clientHeight<40;
+var prev=termEl.lastChild;
+if(input){
+var t=cleanTerm(d);if(!t)return false;
+var sp=el('span','ti',t);termEl.appendChild(sp);
+}else if(d.length<=256*1024&&d.includes('▀')&&d.includes('\x1b[38;5;')&&d.split('\n',129).length<=128){
+var lines=d.split(/\r?\n/);
+lines.forEach(function(line,i){
+if(!paintBlocks(line))termEl.appendChild(document.createTextNode(cleanTerm(line)+(i<lines.length-1?'\n':'')));
+});
+}else{
+// A recorded web backup includes a photo. Keep its long inline data
+// out of the text viewer. The cast itself remains byte-for-byte intact.
+if(d.startsWith('HTTP/')&&d.length>8192)d=d.slice(0,2048).split('data:image/')[0]+'\n[large response abbreviated]';
+var out=cleanTerm(d);if(!out)return false;
+termEl.appendChild(document.createTextNode(out));
+}
+if(atBottom)termEl.scrollTop=termEl.scrollHeight;
+return prev!==termEl.lastChild;
 }
 function cleanTerm(s){
 s=s.replace(/\x1b\[[0-9;?]*[ -\/]*[@-~]/g,'');
@@ -1049,16 +1212,17 @@ function playCast(id){
 openTheater(id,'Session replay');
 document.getElementById('replay_meta').textContent='replay 1.6x';
 document.getElementById('replay_foot').textContent='recorded session';
+var generation=replayGeneration;
 fetch('/dashboard/cast/'+encodeURIComponent(id),{credentials:'same-origin'})
-.then(function(r){return r.text();})
-.then(function(text){playFrames(parseCast(text));})
-.catch(function(){termEl.textContent='(recording unavailable)';});
+.then(function(r){if(!r.ok)throw Error();return r.text();})
+.then(function(text){if(generation===replayGeneration)playFrames(parseCast(text),generation);})
+.catch(function(){if(generation===replayGeneration)termEl.textContent='(recording unavailable)';});
 }
-function playFrames(frames){
+function playFrames(frames,generation){
 replayActive=true;
 var i=0;
 function step(){
-if(!replayActive||i>=frames.length)return;
+if(!replayActive||generation!==replayGeneration||i>=frames.length)return;
 appendTerm(frames[i].d,frames[i].inp);
 var gap=i+1<frames.length?Math.min(frames[i+1].t-frames[i].t,1.2):0;
 i++;
@@ -1243,12 +1407,15 @@ if(NOTABLE[e.event]){toast({icon:'downloads',event:e.event,title:labelOf(e.event
 // We mark it with a gold toast (a wink to turn-of-the-millennium pop), a confetti
 // burst, and an upbeat synthesized riff when sound is on.
 var PRIZE_LINES=['Bye bye bye: they took the bait','It’s gonna be ME: bait tripped','Cry me a river: attacker snared','SexyBack? more like trace-back','No strings attached, just a honeytoken'];
-var prizeIdx=0;
+var prizeIdx=0,lastPrize=0;
+function reducedMotion(){return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function prizeMoment(e){
+// Keep busy web baits from covering the console with continuous celebrations.
+if(Date.now()-lastPrize<7000)return;
+lastPrize=Date.now();
 var line=PRIZE_LINES[prizeIdx%PRIZE_LINES.length];prizeIdx++;
 toast({prize:true,icon:'star',title:'⭐ ULTIMATE PRIZE',body:line+'  '+srcOf(e),ip:srcOf(e)});
-burstConfetti();
-flashJT();
+if(!reducedMotion()){burstConfetti();flashJT();}
 playPrize();
 }
 // flashJT flashes the celebration portrait full-screen for ~2s then fades it out,
@@ -1392,6 +1559,7 @@ var spSel=document.getElementById('src_proto');
 if(spSel)spSel.addEventListener('change',function(){srcProto=this.value;renderSources();});
 var scInput=document.getElementById('src_search');
 if(scInput)scInput.addEventListener('input',function(){srcSearch=this.value.toLowerCase();renderSources();});
+document.getElementById('sensor_status').onclick=function(){showView('recon');};
 document.getElementById('bait_card').addEventListener('click',function(){showView('honeytokens');});
 document.getElementById('dl_card').addEventListener('click',function(){showView('payloads');});
 document.getElementById('scan_card').addEventListener('click',function(){showView('recon');});
@@ -1405,6 +1573,7 @@ sp.classList.add('hide');
 setTimeout(function(){sp.classList.add('gone');sp.innerHTML='';},560);
 }
 function showSplash(){
+if(reducedMotion()){dismissSplash();return;}
 var sp=document.getElementById('splash');if(!sp)return;
 sp.addEventListener('click',dismissSplash);
 setTimeout(dismissSplash,3500); // safety: never let a stalled fetch trap the UI
@@ -1470,6 +1639,7 @@ load();connect();loadConsoles();loadOverview();loadActive();
 // Refresh the recon rollup (and the port-scan stat card it feeds) on a slow,
 // bounded timer so it stays current without re-reading the whole log per event.
 setInterval(loadOverview,30000);
+setInterval(function(){if(curView==='honeytokens')loadHoneytokens();},30000);
 // Poll the live-session rail often enough to feel real time, updating the elapsed
 // timers and the nav badge; SESSION_START/END also nudge it immediately.
 setInterval(loadActive,3000);

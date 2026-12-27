@@ -344,12 +344,15 @@ func (o *overviewProj) today(day string) (sessions, scans, downloads, bait, srcs
 // ---- honeytoken projection ---------------------------------------------------
 
 type honeytokenProj struct {
-	bySrc       map[string]*honeytokenSource
-	order       []string
-	sessionSeen map[string]map[string]bool
-	tokenSeen   map[string]map[string]bool
-	byToken     map[string]int
-	total       int
+	recent        [recentRevealLimit]recentReveal
+	sourcesCapped bool
+	tokensCapped  bool
+	bySrc         map[string]*honeytokenSource
+	order         []string
+	sessionSeen   map[string]map[string]bool
+	tokenSeen     map[string]map[string]bool
+	byToken       map[string]int
+	total         int
 }
 
 func (h *honeytokenProj) fold(e event.Entry, p *Portal) {
@@ -362,11 +365,30 @@ func (h *honeytokenProj) fold(e event.Entry, p *Portal) {
 		h.tokenSeen = map[string]map[string]bool{}
 		h.byToken = map[string]int{}
 	}
-	h.total++
 	src := srcOf(e)
+	token := e.Note
+	if token == "" {
+		token = "unknown"
+	}
+	if _, ok := h.byToken[token]; ok || len(h.byToken) < maxProjectedDetails {
+		h.byToken[token]++
+	} else {
+		h.tokensCapped = true
+	}
+	// Keep the newest reveals visible even once source details reach the cap.
+	port := e.Port
+	for _, lc := range p.cfg.Listeners {
+		if lc.Port == e.Port && lc.PublicPort > 0 {
+			port = lc.PublicPort
+			break
+		}
+	}
+	h.recent[h.total%recentRevealLimit] = recentReveal{Time: e.Time, IP: src, Session: e.Session, Protocol: e.Protocol, Port: port, Token: token}
+	h.total++
 	row := h.bySrc[src]
 	if row == nil {
 		if len(h.bySrc) >= maxProjectedSources {
+			h.sourcesCapped = true
 			return
 		}
 		loc := p.geo.Locate(src)
@@ -385,13 +407,6 @@ func (h *honeytokenProj) fold(e event.Entry, p *Portal) {
 	if e.Note != "" && len(h.tokenSeen[src]) < maxProjectedDetails && !h.tokenSeen[src][e.Note] {
 		h.tokenSeen[src][e.Note] = true
 		row.Tokens = append(row.Tokens, e.Note)
-	}
-	token := e.Note
-	if token == "" {
-		token = "unknown"
-	}
-	if _, ok := h.byToken[token]; ok || len(h.byToken) < maxProjectedDetails {
-		h.byToken[token]++
 	}
 }
 

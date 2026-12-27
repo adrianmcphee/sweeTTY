@@ -1,6 +1,7 @@
 package http
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -67,18 +68,31 @@ func TestWPLoginRevealsOnlyAfterWork(t *testing.T) {
 	}
 }
 
-// TestWPRevealLoggedOncePerSource checks the wp-admin JT reveal is recorded as a
-// 90s JT Reveal once per source, not on every dashboard view.
-func TestWPRevealLoggedOncePerSource(t *testing.T) {
+func TestWPRevealOncePerTier(t *testing.T) {
 	pr := New(nil, persona.Generate(), "wordpress").(*Protocol)
-	if !pr.wpLogReveal("1.2.3.4") {
-		t.Fatal("first reveal for a source should log")
+	for _, ip := range []string{"192.0.2.1", "192.0.2.2"} {
+		for range wpBreakInAfter {
+			pr.wpLetIn(ip)
+		}
+		for i := 1; i <= wpDeepAfter+2; i++ {
+			preview, hit := pr.wpAdminReveal(ip, false)
+			tier, fresh := pr.wpAdminReveal(ip, true)
+			if hit || tier != preview || fresh != (i == 1 || i == wpDeepAfter) {
+				t.Fatalf("view %d: preview %q %v, GET %q %v", i, preview, hit, tier, fresh)
+			}
+		}
 	}
-	if pr.wpLogReveal("1.2.3.4") {
-		t.Fatal("a repeat reveal for the same source must not log again")
+}
+
+func TestWPVisitorBudget(t *testing.T) {
+	pr := New(nil, persona.Generate(), "wordpress").(*Protocol)
+	for i := 0; i <= wpTrackCap; i++ {
+		for range wpBreakInAfter {
+			pr.wpLetIn(strconv.Itoa(i))
+		}
 	}
-	if !pr.wpLogReveal("5.6.7.8") {
-		t.Fatal("a different source should log its own reveal")
+	if len(pr.wp) != wpTrackCap || pr.wpBrokenIn("0") || !pr.wpBrokenIn(strconv.Itoa(wpTrackCap)) {
+		t.Fatal("visitor budget must include successful visitors and admit new ones")
 	}
 }
 
@@ -101,9 +115,9 @@ func TestJTArtEmbedded(t *testing.T) {
 	}
 }
 
-// TestWPDeepRevealAfterLotsOfWork checks the deeper reveal replaces the first one
-// only after a lot of post-break-in wp-admin views.
-func TestWPDeepRevealAfterLotsOfWork(t *testing.T) {
+// TestWPDeepReveal checks the deeper reveal replaces the first one
+// after repeated post-break-in wp-admin views.
+func TestWPDeepReveal(t *testing.T) {
 	pr := New(nil, persona.Generate(), "wordpress").(*Protocol)
 	src := "203.0.113.40"
 	for range wpBreakInAfter {
@@ -119,7 +133,7 @@ func TestWPDeepRevealAfterLotsOfWork(t *testing.T) {
 		}
 	}
 	resp, _ := pr.respondWordPress(nil, src, "GET", "/wp-admin/", "")
-	if !strings.Contains(resp, "kept digging") || !strings.Contains(resp, jtBackupBody) {
+	if !strings.Contains(resp, "Restore complete") || !strings.Contains(resp, jtBackupBody) {
 		t.Fatalf("deep reveal not shown after %d views: %q", wpDeepAfter, firstLine(resp))
 	}
 }

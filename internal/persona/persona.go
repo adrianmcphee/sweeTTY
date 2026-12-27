@@ -866,3 +866,8 @@ func fakePrivKey() string {
 func pick(pool []string) string { return pool[mrand.IntN(len(pool))] }
 
 func pickInt(pool []int) int { return pool[mrand.IntN(len(pool))] }
+
+// RecoveryImage is the cached copy named in both local accounts' histories.
+func (p *Persona) RecoveryImage() string {
+	return "/home/" + p.Username + "/.cache/" + p.Hostname + "-recovery-codes.jpg"
+}

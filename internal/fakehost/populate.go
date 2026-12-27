@@ -363,6 +363,8 @@ func placeHomeClutter(f *vfs.FS, p *persona.Persona, r *rand.Rand, packages []po
 	f.PlaceOwned(home+"/.cache/pip/selfcheck", []byte(`{"last_check":"`+stableMTime(p, r, 58, 140).Format("2006-01-02T15:04:05Z07:00")+`","pypi_version":"24.0"}`+"\n"), 0o600, p.UserUID, p.UserUID, user, user, stableMTime(p, r, 58, 140))
 	f.PlaceOwned(home+"/.local/share/recently-used.xbel", []byte(recentFilesXML(p, packages)), 0o600, p.UserUID, p.UserUID, user, user, stableMTime(p, r, 60, 145))
 	f.PlaceOwned(home+"/.ssh/known_hosts", []byte(fmt.Sprintf("%s,%s ssh-ed25519 %s\n", p.BackupHost, p.BackupIP, p.KnownKey)), 0o644, p.UserUID, p.UserUID, user, user, stableMTime(p, r, 62, 146))
+	recovery, _ := decoyFS.ReadFile("decoys/decoy.jpg")
+	f.PlaceOwned(p.RecoveryImage(), recovery, 0o600, p.UserUID, p.UserUID, user, user, userMTime)
 	f.PlaceOwned(home+"/.bash_history", []byte(userHistory(p, packages)), 0o600, p.UserUID, p.UserUID, user, user, stableMTime(p, r, 64, 148))
 	f.PlaceOwned(home+"/projects/"+project+"/notes.txt", []byte(projectNotes(p)), 0o600, p.UserUID, p.UserUID, user, user, stableMTime(p, r, 70, 150))
 
@@ -401,6 +403,7 @@ func userHistory(p *persona.Persona, packages []populationPackage) string {
 	if hasPackage(packages, "redis-tools") {
 		b.WriteString("redis-cli -h 127.0.0.1 info\n")
 	}
+	fmt.Fprintf(&b, "ls -l %s\n", p.RecoveryImage())
 	fmt.Fprintf(&b, "ssh %s@%s\n", p.Username, p.BackupHost)
 	b.WriteString("history\n")
 	return b.String()
@@ -417,7 +420,7 @@ func rootHistoryTail(p *persona.Persona, packages []populationPackage) string {
 	if hasPackage(packages, "tcpdump") {
 		lines = append(lines, "tcpdump -ni any port 22")
 	}
-	lines = append(lines, "journalctl -u ssh --since today", "tail -n 100 /var/log/auth.log")
+	lines = append(lines, "vault kv get secret/"+p.Hostname, "ls -l "+p.RecoveryImage(), "journalctl -u ssh --since today", "tail -n 100 /var/log/auth.log")
 	return strings.Join(lines, "\n") + "\n"
 }
 

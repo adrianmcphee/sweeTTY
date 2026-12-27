@@ -362,3 +362,11 @@ func splitPath(abs string) []string {
 
 func parentDir(abs string) string { return pathpkg.Dir(abs) }
 func baseName(abs string) string  { return pathpkg.Base(abs) }
+
+// IsOriginal reports whether the visible file is still the embedded node.
+// A session can replace a planted image with its own ordinary file.
+func (s *Session) IsOriginal(p string) bool {
+	abs := s.Resolve(p)
+	n, err := s.Stat(abs)
+	return err == nil && n == s.base.getNode(abs)
+}

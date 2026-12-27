@@ -2,6 +2,8 @@ package portal
 
 import (
 	"net/http"
+	"runtime"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"time"
@@ -68,6 +70,21 @@ type agentStat struct {
 	Sources int    `json:"sources"`
 }
 
+// Only expose dependency versions. Build settings may contain local paths.
+func linkedVersions() map[string]string {
+	versions := map[string]string{"Go": runtime.Version()}
+	if build, ok := debug.ReadBuildInfo(); ok {
+		for _, dep := range build.Deps {
+			if dep.Path == "golang.org/x/crypto" || dep.Path == "golang.org/x/sys" {
+				versions[dep.Path] = dep.Version
+			}
+		}
+	}
+	return versions
+}
+
+var buildVersions = linkedVersions()
+
 // overview serves the recon analytics the dashboard needs in a single read:
 // headline counts (port scans and the other attempt types), a per-listener-port
 // breakdown, a per-country breakdown, the top client user-agent strings, and a
@@ -130,6 +147,7 @@ func (p *Portal) overview(w http.ResponseWriter, _ *http.Request) {
 		"geo_active":  p.geo.Loaded() > 0,
 		"asn_active":  p.geo.AsnLoaded() > 0,
 		"version":     p.version,
+		"versions":    buildVersions,
 	})
 }
 

@@ -307,6 +307,7 @@ func startServer(t *testing.T, proto server.Protocol, lg *event.Logger) int {
 		ln.Close()
 		srv := server.New(port, lg, proto)
 		if err := srv.Listen(); err == nil {
+			t.Cleanup(func() { srv.Close() })
 			return port
 		}
 	}
@@ -353,4 +354,63 @@ func readLog(t *testing.T, path string) []event.Entry {
 		out = append(out, e)
 	}
 	return out
+}
+
+func TestBackupRevealAcrossProfiles(t *testing.T) {
+	for _, style := range []string{"wordpress", "tomcat", "nginx-static"} {
+		t.Run(style, func(t *testing.T) {
+			logPath := filepath.Join(t.TempDir(), "events.log")
+			lg, err := event.New(logPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer lg.Close()
+			pr := New(nil, testPersona(), style).(*Protocol)
+			pr.sleep = func(time.Duration) {}
+			port := startServer(t, pr, lg)
+			request := func(method, path string) string {
+				return roundtrip(t, port, method+" "+path+" HTTP/1.1\r\nHost: local\r\n\r\n")
+			}
+			request("GET", "/")
+			if !strings.Contains(request("GET", "/.env"), "BACKUP_PATH=/.env.bak") {
+				t.Fatal("missing breadcrumb")
+			}
+			head := request("HEAD", "/.env.bak")
+			if !strings.HasSuffix(head, "\r\n\r\n") {
+				t.Fatal("HEAD has a body")
+			}
+			request("POST", "/.env.bak")
+			request("GET", "/unrelated/backup.zip")
+			for _, route := range []string{"/.env.bak", "/.env.backup", "/backup.zip", "/backup.sql", "/wp-config.php.bak"} {
+				resp := request("GET", route+"?ignored=untrusted")
+				if route == "/wp-config.php.bak" && style != "wordpress" {
+					if !strings.HasPrefix(resp, "HTTP/1.1 404") {
+						t.Fatal("unexpected WP bait")
+					}
+					continue
+				}
+				assertContentLength(t, route, resp)
+				if !strings.Contains(resp, "data:image/jpeg;base64,/9j/") || !strings.Contains(resp, "backup singer") || strings.Contains(resp, "untrusted") || len(resp) > 80<<10 {
+					t.Fatalf("unexpected backup body on %s", route)
+				}
+			}
+			hits := 0
+			for _, e := range readLog(t, logPath) {
+				if e.Event != "HONEYTOKEN" {
+					continue
+				}
+				hits++
+				if !strings.HasPrefix(e.Note, "web-backup:/") || strings.Contains(e.Command, "ignored") || e.Session == "" || e.SrcIP == "" {
+					t.Fatalf("bad attribution: %+v", e)
+				}
+			}
+			want := 4
+			if style == "wordpress" {
+				want++
+			}
+			if hits != want {
+				t.Fatalf("got %d hits, want %d", hits, want)
+			}
+		})
+	}
 }

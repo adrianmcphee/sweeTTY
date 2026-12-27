@@ -1102,3 +1102,28 @@ func TestServerMenuEscapeStaysCommandNotFound(t *testing.T) {
 		t.Errorf("server menu-escape should be command not found, got %q", out)
 	}
 }
+
+func TestRecoveryPhotoOnFirstHost(t *testing.T) {
+	h, p := setup(t, "ubuntu")
+	login(t, h, p, p.Username)
+	bait := p.RecoveryImage()
+	if !strings.Contains(run(h, "cat .bash_history"), bait) {
+		t.Fatal("missing recovery breadcrumb")
+	}
+	if !strings.Contains(run(h, "file "+bait), "JPEG") {
+		t.Fatal("no decoy image")
+	}
+	if _, ok := h.FindEvent("HONEYTOKEN"); ok {
+		t.Fatal("inspection consumed the reveal")
+	}
+	if !strings.Contains(run(h, "cat "+bait), "\x1b[38;5;") {
+		t.Fatal("missing portrait")
+	}
+	if e, ok := h.FindEvent("HONEYTOKEN"); !ok || e.Session == "" || e.Command != "cat "+bait {
+		t.Fatal("missing photo event")
+	}
+	run(h, "echo ordinary > "+bait)
+	if out := run(h, "cat "+bait); !strings.Contains(out, "ordinary") || strings.Contains(out, "▀") {
+		t.Fatal("replacement file still triggers")
+	}
+}

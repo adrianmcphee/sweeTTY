@@ -154,11 +154,17 @@ Filter and follow with `jq`, or use the portal's per-IP drill-down to read a sin
 
 ### Bait and honeytokens
 
-From the shell (over telnet or SSH alike) an attacker can `ssh` to an internal host named in `.bash_history` and `backup.sh` and land on a second fake machine. Its shell history is a breadcrumb trail: it shows the private set being moved off the open share into an obscure, per-instance-random loot directory (`persona.LootPath`), which is where the bait files actually live. The filenames are compelling and exfiltration-worthy, and nothing in the filesystem reveals the joke first: `ls`, `stat`, `file`, and `head` all show a normal image. The gag fires only when an attacker tries to *use* one. However they grab a bait file (`cat`, `base64`, the terminal image viewers `jp2a` / `catimg` / `chafa`, or the fake `vault` / `wallet` command), they get a colour-ANSI reveal rather than a real secret, and every such access is logged as a `HONEYTOKEN` event with the source IP and session, since a legitimate user never does this.
+From the shell (over telnet or SSH alike) an attacker can `ssh` to an internal host named in `.bash_history` and `backup.sh` and land on a second fake machine. Its shell history is a breadcrumb trail: it shows the private set being moved off the open share into an obscure, per-instance-random loot directory (`persona.LootPath`), which is where the bait files actually live. The filenames are compelling and exfiltration-worthy, and nothing in the filesystem reveals the joke first: `ls`, `stat`, `file`, and `head` all show a normal image. The gag fires only when an attacker tries to *use* one. Terminal viewers and `cat` show a colour portrait. A `base64` read yields the encoded photo. Both paths record a `HONEYTOKEN` with the source IP and session.
 
 Both halves are operator-replaceable. The reveal art is the payoff: drop any number of your own `.txt` renderings into `internal/shell/reveal/` and rebuild, and one is chosen at random per view. The bait images are the lure: the placeholder decoys in `internal/fakehost/decoys/` (`decoy.png`, `decoy.jpg`) are what `ls`/`file` see, so replace them with whatever innocuous photo you want a bait to appear to be.
 
 ---
+
+### Finding JT
+
+The shell history on the first host points to a recovery-codes photo. Opening the planted image in the terminal gives a colour portrait. Reading it with `base64` gives the real JPEG. The fake wallet and vault lead to the same prize.
+
+Across HTTP profiles, `/.env` hints at a backup. Fetching the backup returns a self-contained picture and a confession, "0 passwords. 1 backup singer." Each backup GET counts as a reveal. The breadcrumb, HEAD requests and normal health checks stay quiet. On the WordPress skin, the third login attempt opens the fake admin area. The first and third admin page views each earn their own reveal, once per tier per tracked source.
 
 ## Management portal
 
@@ -167,7 +173,8 @@ The portal binds **loopback** (default `127.0.0.1:8888`). Open `http://localhost
 Through the tunnel you get:
 
 - A **live feed** of events streamed over Server-Sent Events, colour-coded by type, with stat cards for sessions, unique sources, download attempts, and bait tripped.
-- A **Sources** view ranking every host that has touched the honeypot, tagging each with an assessed kind (loader, brute-force, scanner, or a tentative human) and a returning-visitor badge, filterable to returning visitors, bots, humans, or the service they hit, and a **Honeytokens** view breaking the planted-bait triggers down by source and country.
+- A **Sources** view ranking every host that has touched the honeypot, tagging each with an assessed kind (loader, brute-force, scanner, or a tentative human) and a returning-visitor badge, filterable to returning visitors, bots, humans, or the service they hit.
+- **90s JT Reveals** shows the most successful bait and the 32 newest hits. Search by IP or token, group by source, and replay a session while its recording is retained. The health indicator opens Recon and reports the listener count. The dashboard also shows the running Go and linked module versions.
 - An **Exposed services** panel showing the sensor's own attack surface: every open service with its public port, protocol, persona, live hit and scan counts, and whether it is actually serving, so you see what is exposed even before anything probes it. Click a service (or pick it from the service dropdown) to narrow the Sources list to just that protocol, with a summary line giving the human, bot, and scanner split, so a question like "the telnet attackers, which were human and which were bots" reads off directly.
 - **Per-IP drill-down**: click any event or source to see that IP's assessment first (the bot/human verdict with the evidence behind it, a phase ribbon from recon to exploit, and a timeline of its visits), then its sessions, credentials tried, commands run, download attempts, and full chronological transcript.
 - **Session replay**: where `record_dir` is set, recorded sessions get a replay link that plays the captured terminal back inline.

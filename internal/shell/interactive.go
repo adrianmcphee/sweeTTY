@@ -32,7 +32,7 @@ import (
 //go:embed reveal
 var revealArt embed.FS
 
-//go:embed loot
+//go:embed loot/*.jpg
 var lootArt embed.FS
 
 func randomReveal() string {
@@ -62,13 +62,17 @@ func hasImageExt(p string) bool {
 }
 
 // isLootImage reports whether abs is one of this instance's planted bait images:
-// an image file under the per-instance loot directory. Every way an attacker can
+// the recovery photo or an image under the loot directory. Every way a visitor can
 // view or grab one (cat, base64, an ASCII viewer) routes through the reveal so the
 // payoff is the same regardless of the tool, and so no read ever yields a "real"
 // secret to walk away with.
 func (sh *Shell) isLootImage(abs string) bool {
-	return sh.p != nil && sh.p.LootPath != "" &&
-		strings.HasPrefix(abs, sh.p.LootPath+"/") && hasImageExt(abs)
+	if sh.p == nil || !hasImageExt(abs) {
+		return false
+	}
+	planted := abs == sh.p.RecoveryImage() ||
+		(sh.p.LootPath != "" && strings.HasPrefix(abs, sh.p.LootPath+"/"))
+	return planted && sh.fs.IsOriginal(abs)
 }
 
 // revealForLoot records the grab as a honeytoken hit and returns the colour-ANSI
@@ -642,7 +646,7 @@ func (sh *Shell) cmdBase64(args []string, stdin string) (string, int) {
 			return "base64: " + file + ": No such file or directory\n", 1
 		}
 		data = b
-		if sh.isLootImage(abs) {
+		if !decode && sh.isLootImage(abs) {
 			// base64 is the exfil channel: hand over the real bytes of a Justin
 			// Timberlake photo, so an attacker who copies the blob and decodes it
 			// locally opens a picture of JT instead of any real secret. The grab is
@@ -1108,11 +1112,11 @@ func (sh *Shell) iVault(args []string) int {
 	case "wallet", "balance", "balances", "bw":
 		sh.s.Writeln("Connecting to wallet daemon at 127.0.0.1:8332 ...")
 		sh.pause(700 * time.Millisecond)
-		sh.s.Writeln("Decrypting keystore ...")
+		sh.s.Writeln("Balance: 0 BTC. Outstanding royalties: disputed.")
 	default:
 		sh.s.Writeln("Unlocking vault ...")
 		sh.pause(700 * time.Millisecond)
-		sh.s.Writeln("Master password accepted. Rendering entry ...")
+		sh.s.Writeln("Master password accepted. Loading emergency contact ...")
 	}
 	sh.pause(900 * time.Millisecond)
 	sh.s.Writeln("")

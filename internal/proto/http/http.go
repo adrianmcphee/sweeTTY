@@ -71,11 +71,10 @@ type Protocol struct {
 	// wp* track WordPress login pressure per source so the admin "gives" only
 	// after persistent credential-stuffing, never to a one-shot bot. Guarded by mu
 	// because one Protocol serves every connection on the listener concurrently.
-	mu             sync.Mutex
-	wpTries        map[string]int
-	wpBroken       map[string]bool
-	wpAdminHits    map[string]int
-	wpRevealLogged map[string]bool
+	mu      sync.Mutex
+	wp      map[string]*wpVisitor
+	wpOrder []string
+	wpNext  int
 }
 
 // New returns an HTTP protocol bound to the given persona and style. The style
@@ -83,14 +82,11 @@ type Protocol struct {
 // to a plain static server.
 func New(base *vfs.FS, p *persona.Persona, style string) server.Protocol {
 	return &Protocol{
-		persona:        p,
-		style:          style,
-		sleep:          time.Sleep,
-		fs:             base,
-		wpTries:        make(map[string]int),
-		wpBroken:       make(map[string]bool),
-		wpAdminHits:    make(map[string]int),
-		wpRevealLogged: make(map[string]bool),
+		persona: p,
+		style:   style,
+		sleep:   time.Sleep,
+		fs:      base,
+		wp:      make(map[string]*wpVisitor),
 	}
 }
 
@@ -362,6 +358,9 @@ func (pr *Protocol) respond(s *server.Session, method, path, body string) (strin
 	if resp, delay, ok := pr.tryExploit(s, method, path, body); ok {
 		return resp, delay
 	}
+	if resp, ok := pr.backup(s, method, pathOnly(path)); ok {
+		return resp, 0
+	}
 	switch pr.style {
 	case "tomcat":
 		return pr.respondTomcat(method, path)
@@ -452,13 +451,15 @@ func (pr *Protocol) respondWordPress(s *server.Session, srcIP, method, path, bod
 		// A source that has broken in lands in the dashboard; what it sees deepens
 		// with how much it pokes around. Everyone else is bounced to the login like
 		// a real wp-admin guard.
-		switch r := pr.wpAdminReveal(srcIP); r {
+		r, fresh := pr.wpAdminReveal(srcIP, method != "HEAD")
+		switch r {
 		case "deep", "first":
-			// Reaching the wp-admin JT reveal is a 90s JT Reveal, logged as a
-			// HONEYTOKEN once per source (not on every dashboard view) so the web
-			// path is tracked alongside the shell loot reveals.
-			if s != nil && pr.wpLogReveal(srcIP) {
-				s.LogHoneytoken("jt-reveal:wp-admin", "wordpress break-in reveal ("+r+")")
+			if s != nil && fresh {
+				token := "jt-reveal:wp-admin"
+				if r == "deep" {
+					token += "-backup"
+				}
+				s.LogHoneytoken(token, "wordpress break-in reveal ("+r+")")
 			}
 			page := wpSecretsPage(pr.persona)
 			if r == "deep" {
@@ -491,7 +492,7 @@ var jtBackupDoc string
 
 // jtArtBody and jtBackupBody are the colour-ASCII payloads carved out of the
 // embedded libcaca documents, without their <html>/<head> wrapper, ready to drop
-// into a dashboard. The first shows on break-in; the second after a lot more work.
+// into a dashboard. The first shows on break-in; the second after further browsing.
 var jtArtBody = extractArtBody(jtArtDoc)
 var jtBackupBody = extractArtBody(jtBackupDoc)
 
@@ -508,69 +509,64 @@ const (
 	// wpBreakInAfter is how many wp-login POSTs one source must send before the
 	// door gives. Persistent credential-stuffing earns the reveal; a drive-by bot
 	// that tries once and leaves never sees it, so the payoff only follows work.
-	wpBreakInAfter = 5
+	wpBreakInAfter = 3
 	// wpTrackCap bounds the per-source tables so a spray from many forged source
 	// IPs cannot grow them without limit (the host is assumed hostile).
 	wpTrackCap = 50000
 	// wpDeepAfter is how many wp-admin views a broken-in source makes before the
 	// deeper reveal replaces the first one: the payoff for really digging around.
-	wpDeepAfter = 10
+	wpDeepAfter = 3
 )
 
-// wpLetIn records one login attempt from srcIP and reports whether the door now
-// opens. It opens once a source reaches wpBreakInAfter attempts and stays open
-// for that source thereafter.
+// Keep successful and unsuccessful visitors under one budget. Evicting
+// the oldest entry also forgets its admin access and both reveal counters.
+type wpVisitor struct{ tries, views int }
+
 func (pr *Protocol) wpLetIn(srcIP string) bool {
 	pr.mu.Lock()
 	defer pr.mu.Unlock()
-	if pr.wpBroken[srcIP] {
-		return true
+	v := pr.wp[srcIP]
+	if v == nil {
+		if len(pr.wpOrder) == wpTrackCap {
+			delete(pr.wp, pr.wpOrder[pr.wpNext])
+			pr.wpOrder[pr.wpNext] = srcIP
+			pr.wpNext = (pr.wpNext + 1) % wpTrackCap
+		} else {
+			pr.wpOrder = append(pr.wpOrder, srcIP)
+		}
+		v = &wpVisitor{}
+		pr.wp[srcIP] = v
 	}
-	if _, seen := pr.wpTries[srcIP]; !seen && len(pr.wpTries) >= wpTrackCap {
-		return false // table full: do not begin tracking a brand-new source
+	if v.tries < wpBreakInAfter {
+		v.tries++
 	}
-	pr.wpTries[srcIP]++
-	if pr.wpTries[srcIP] >= wpBreakInAfter {
-		delete(pr.wpTries, srcIP)
-		pr.wpBroken[srcIP] = true
-		return true
-	}
-	return false
+	return v.tries == wpBreakInAfter
 }
 
-// wpBrokenIn reports whether srcIP has already been let into wp-admin.
 func (pr *Protocol) wpBrokenIn(srcIP string) bool {
 	pr.mu.Lock()
 	defer pr.mu.Unlock()
-	return pr.wpBroken[srcIP]
+	v := pr.wp[srcIP]
+	return v != nil && v.tries == wpBreakInAfter
 }
 
-// wpAdminReveal reports what a wp-admin request should serve for srcIP: "" (not
-// broken in, redirect to login), "first" (the first reveal), or "deep" (the
-// deeper reveal, after wpDeepAfter views of poking around).
-func (pr *Protocol) wpAdminReveal(srcIP string) string {
+// wpAdminReveal counts each tier once. HEAD previews the next GET's headers
+// without consuming the reveal or claiming a portrait was sent.
+func (pr *Protocol) wpAdminReveal(srcIP string, withBody bool) (tier string, fresh bool) {
 	pr.mu.Lock()
 	defer pr.mu.Unlock()
-	if !pr.wpBroken[srcIP] {
-		return ""
+	v := pr.wp[srcIP]
+	if v == nil || v.tries < wpBreakInAfter {
+		return "", false
 	}
-	pr.wpAdminHits[srcIP]++
-	if pr.wpAdminHits[srcIP] >= wpDeepAfter {
-		return "deep"
+	next := v.views + 1
+	if withBody && next <= wpDeepAfter {
+		v.views = next
 	}
-	return "first"
-}
-
-// wpLogReveal reports whether this is the first time srcIP has reached the wp-admin
-// JT reveal, so the honeytoken is logged once per source rather than on every view.
-func (pr *Protocol) wpLogReveal(srcIP string) bool {
-	pr.mu.Lock()
-	defer pr.mu.Unlock()
-	if pr.wpRevealLogged[srcIP] {
-		return false
+	if next >= wpDeepAfter {
+		return "deep", withBody && next == wpDeepAfter
 	}
-	pr.wpRevealLogged[srcIP] = true
-	return true
+	return "first", withBody && next == 1
 }
 
 // parseWPLogin pulls the username and password from a wp-login POST body (the
@@ -618,7 +614,7 @@ h1{font-weight:400;font-size:23px;margin:0 0 8px}
 </html>`, html.EscapeString(p.Hostname), jtArtBody)
 }
 
-// wpBackupPage is the deeper reveal, shown only after a lot of post-break-in
+// wpBackupPage is the deeper reveal, shown after repeated post-break-in
 // poking around, themed as a discovered backup.
 func wpBackupPage(p *persona.Persona) string {
 	return fmt.Sprintf(`<!DOCTYPE html>
@@ -637,7 +633,7 @@ h1{font-weight:400;font-size:23px;margin:0 0 8px}
 <body class="wp-admin wp-core-ui">
 <div id="wpwrap">
 <h1>Backups</h1>
-<p>You really kept digging. Here is the backup.</p>
+<p>Restore complete. We found one more member of the group. It is still Justin.</p>
 <div class="caca">%s</div>
 </div>
 </body>
