@@ -360,3 +360,69 @@ func TestDashboardRendersAssessmentPanel(t *testing.T) {
 		}
 	}
 }
+
+func TestFeedSnapshotHandoff(t *testing.T) {
+	p := newTestPortal(t)
+	first := `{"event":"COMMAND","command":"old"}`
+	part := `{"event":"COMMAND","command":"during`
+	data := first + "\r\n" + part
+	if err := os.WriteFile(p.cfg.LogFile, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot struct {
+		Cursor string
+		Count  int
+	}
+	if err := json.Unmarshal([]byte(storeGet(t, p, "/dashboard/log?limit=1")), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if snapshot.Count != 1 || snapshot.Cursor != strconv.Itoa(len(first)+2) {
+		t.Fatalf("bad snapshot: %+v", snapshot)
+	}
+	appendLine(t, p, `-handoff"}`)
+	appendLine(t, p, `{"event":"COMMAND","command":"next"}`)
+	for _, resume := range []bool{false, true} {
+		ctx, cancel := context.WithTimeout(context.Background(), 1200*time.Millisecond)
+		req := httptest.NewRequest(http.MethodGet, "/dashboard/events?after="+snapshot.Cursor, nil).WithContext(ctx)
+		if resume {
+			req.Header.Set("Last-Event-ID", strconv.Itoa(len(data)+len("-handoff\"}\n")))
+		}
+		w := httptest.NewRecorder()
+		p.engine().ServeHTTP(w, req)
+		cancel()
+		got := w.Body.String()
+		if strings.Contains(got, "old") || strings.Contains(got, "during-handoff") == resume || strings.Count(got, "next") != 1 {
+			t.Fatalf("resume=%t unexpected events %s", resume, got)
+		}
+	}
+}
+
+func TestFeedTailAcrossBlocks(t *testing.T) {
+	p := newTestPortal(t)
+	old := `{"event":"SYSTEM","message":"old"}`
+	line := `{"event":"SYSTEM","message":"` + strings.Repeat("x", 70000) + `"}`
+	appendLine(t, p, old)
+	appendLine(t, p, line)
+	appendLine(t, p, `{"event":"COMMAND","command":"recent"}`)
+	body := storeGet(t, p, "/dashboard/log?limit=2")
+	if strings.Contains(body, "old") || !strings.Contains(body, "recent") || !strings.Contains(body, strings.Repeat("x", 70000)) {
+		t.Fatal("incorrect tail")
+	}
+	appendLine(t, p, "malformed")
+	if got := storeGet(t, p, "/dashboard/log?limit=1"); !strings.Contains(got, "recent") {
+		t.Fatal("bad line displaced last event")
+	}
+}
+
+func TestDashboardFeedTools(t *testing.T) {
+	w := dashGet(t, newTestPortal(t), "/")
+	policy := w.Header().Get("Content-Security-Policy")
+	if !strings.Contains(policy, "script-src 'sha256-") || strings.Contains(policy, "script-src 'unsafe-inline'") || strings.Count(w.Body.String(), "<script>") != 1 {
+		t.Fatal("only the embedded dashboard script should be permitted")
+	}
+	for _, s := range []string{"feed_pause", "feed_search", "followSource(ip)", "maxFeedRows", "maxFeedEntries", "connect(d.cursor)", "Show password", "Playback speed", "nextSessions()"} {
+		if !strings.Contains(w.Body.String(), s) {
+			t.Errorf("missing dashboard control %q", s)
+		}
+	}
+}

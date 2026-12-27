@@ -2,6 +2,7 @@ package portal
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -126,27 +127,68 @@ func (p *Portal) enrichEntries(entries []event.Entry) []enrichedEntry {
 // one-offs, so the per-request cost is a read, never a per-poll one, and the
 // callback keeps only what its response needs.
 func (p *Portal) scanEntries(each func(event.Entry)) error {
+	_, err := p.scanSnapshot(0, each)
+	return err
+}
+
+// tailStart finds a newline boundary before the last n complete events. Scan
+// backwards in blocks so opening an unfiltered feed is cheap on a busy host.
+func tailStart(f *os.File, end int64, n int) (int64, error) {
+	var block [64 << 10]byte
+	for end > 0 {
+		start := max(0, end-int64(len(block)))
+		b := block[:end-start]
+		if _, err := f.ReadAt(b, start); err != nil {
+			return 0, err
+		}
+		for i := len(b) - 1; i >= 0; i-- {
+			if b[i] == '\n' {
+				n--
+				if n < 0 {
+					return start + int64(i) + 1, nil
+				}
+			}
+		}
+		end = start
+	}
+	return 0, nil
+}
+
+// Return the position immediately after the final complete line. A writer may
+// still be appending the next line when the browser switches to streaming.
+func (p *Portal) scanSnapshot(tail int, each func(event.Entry)) (int64, error) {
 	f, err := os.Open(p.cfg.LogFile)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer f.Close()
-
-	sc := bufio.NewScanner(f)
-	// Allow long lines: captured request bodies and headers can be large.
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if len(line) == 0 {
-			continue
-		}
-		var e event.Entry
-		if err := json.Unmarshal(line, &e); err != nil {
-			continue
-		}
-		each(e)
+	info, err := f.Stat()
+	if err != nil {
+		return 0, err
 	}
-	return sc.Err()
+	var offset int64
+	if tail > 0 {
+		offset, err = tailStart(f, info.Size(), tail)
+		if err != nil {
+			return 0, err
+		}
+	}
+	sc := bufio.NewScanner(io.NewSectionReader(f, offset, info.Size()-offset))
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	sc.Split(func(data []byte, _ bool) (int, []byte, error) {
+		if i := bytes.IndexByte(data, '\n'); i >= 0 {
+			return i + 1, data[:i+1], nil
+		}
+		return 0, nil, nil
+	})
+	for sc.Scan() {
+		offset += int64(len(sc.Bytes()))
+		var e event.Entry
+		if json.Unmarshal(sc.Bytes(), &e) == nil {
+			each(e)
+		}
+	}
+	return offset, sc.Err()
 }
 
 // lastN keeps the newest n entries streamed into it, in chronological order, so
@@ -199,7 +241,11 @@ func (p *Portal) logQuery(w http.ResponseWriter, r *http.Request) {
 	eventType := q.Get("event")
 
 	keep := newLastN(limit)
-	err := p.scanEntries(func(e event.Entry) {
+	tail := 0
+	if ipPrefix == "" && eventType == "" {
+		tail = limit
+	}
+	cursor, err := p.scanSnapshot(tail, func(e event.Entry) {
 		if ipPrefix != "" && !strings.HasPrefix(srcOf(e), ipPrefix) {
 			return
 		}
@@ -208,13 +254,19 @@ func (p *Portal) logQuery(w http.ResponseWriter, r *http.Request) {
 		}
 		keep.add(e)
 	})
+	// If invalid or blank lines consumed part of the window, preserve the
+	// requested count by falling back to the full bounded-memory scan.
+	if err == nil && tail > 0 && len(keep.buf) < limit && cursor > 0 {
+		keep = newLastN(limit)
+		cursor, err = p.scanSnapshot(0, keep.add)
+	}
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"entries": []event.Entry{}, "count": 0})
 		return
 	}
 
 	reversed := p.enrichEntries(reverse(keep.ordered()))
-	writeJSON(w, http.StatusOK, map[string]any{"entries": reversed, "count": len(reversed)})
+	writeJSON(w, http.StatusOK, map[string]any{"entries": reversed, "count": len(reversed), "cursor": strconv.FormatInt(cursor, 10)})
 }
 
 // byIP returns the newest entries attributable to one IP, by src_ip or by the
@@ -298,7 +350,11 @@ func (p *Portal) events(w http.ResponseWriter, r *http.Request) {
 	}
 	// Resume from Last-Event-ID when it names a byte offset still within the file;
 	// otherwise the end-of-file start above stands.
-	if lid := r.Header.Get("Last-Event-ID"); lid != "" {
+	lid := r.Header.Get("Last-Event-ID")
+	if lid == "" {
+		lid = r.URL.Query().Get("after")
+	}
+	if lid != "" {
 		if n, perr := strconv.ParseInt(lid, 10, 64); perr == nil && n >= 0 && n <= offset {
 			if _, serr := f.Seek(n, io.SeekStart); serr == nil {
 				offset = n

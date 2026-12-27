@@ -7,7 +7,9 @@
 package portal
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -286,9 +288,19 @@ func addr(bind string, port int) string {
 	return net.JoinHostPort(bind, itoa(port))
 }
 
+// Only the embedded script can execute on the dashboard. Derive the CSP
+// once so a build cannot accidentally ship an outdated script hash.
+var dashboardPolicy = func() string {
+	_, rest, _ := strings.Cut(dashboardHTML, "<script>")
+	script, _, _ := strings.Cut(rest, "</script>")
+	sum := sha256.Sum256([]byte(script))
+	return "default-src 'none'; script-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+}()
+
 // dashboardPage serves the single-page dashboard shell. All data is loaded by its
 // inline JavaScript from the /dashboard JSON and SSE endpoints.
 func (p *Portal) dashboardPage(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Security-Policy", dashboardPolicy)
 	writeData(w, http.StatusOK, "text/html; charset=utf-8", []byte(dashboardHTML))
 }
 

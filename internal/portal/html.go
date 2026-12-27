@@ -175,7 +175,10 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 .tlwrap{margin-top:12px}
 .tlbar{position:relative;height:14px;background:var(--elev);border-radius:4px;overflow:hidden}
 .tlseg{position:absolute;top:0;height:100%;border-radius:3px;min-width:3px}
-.replaylink{color:var(--acc);cursor:pointer;font-weight:600;margin-left:8px}
+.visitmeta{color:#93c5fd;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.trail{margin-top:5px;line-height:1.55;overflow-wrap:anywhere;unicode-bidi:isolate}
+#detailbody .fbtn{margin:5px}
+.replaylink{border:0;background:transparent;color:#fde68a;cursor:pointer;font-weight:600;margin-left:8px}
 .replaylink:hover{text-decoration:underline}
 #replay{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:80}
 #replay.open{display:flex}
@@ -190,7 +193,7 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 .replayhead .livepill.on{display:inline-flex}
 .replaybox.live{border-color:rgba(239,68,68,.5)}
 @keyframes lpulse{0%{box-shadow:0 0 0 0 rgba(239,68,68,.55)}70%{box-shadow:0 0 0 7px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
-.replayfoot{padding:8px 15px;border-top:1px solid var(--bd);font-size:11px;color:var(--mut2);font-family:var(--mono);min-height:15px;display:flex;align-items:center;gap:12px}
+.replayfoot{flex-wrap:wrap;padding:8px 15px;border-top:1px solid var(--bd);font-size:11px;color:var(--mut2);font-family:var(--mono);min-height:15px;display:flex;align-items:center;gap:12px}
 #term .ti{color:#4ade80}
 .termph{color:var(--mut2);font-style:italic;opacity:.7}
 .replayfoot .sinfo{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -323,6 +326,44 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 .row{flex-wrap:wrap;gap:6px}
 .row .msg{flex-basis:100%}
 }
+#feed_tools{align-items:center}
+#feed_search{min-width:120px;max-width:320px;flex:1;margin-left:auto}
+#feed_pause[aria-pressed=true]{color:#fde68a;border-color:#96762f}
+#following:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#112236;color:#93c5fd;border-bottom:1px solid var(--bd);padding:9px 16px;font:12px var(--mono)}
+#follow_name{flex:1;overflow-wrap:anywhere}
+#feed .follow{font-size:11px;padding:3px 9px;background:transparent}
+#feed .row .msg{unicode-bidi:isolate}
+#feed .row.jthit{background:linear-gradient(90deg,#fbbf241a,transparent);border-left:2px solid #fbbf24}
+#feed .jthit .msg{color:#fde68a}
+#newpill{top:auto;bottom:15px}
+@media(max-width:1050px){
+#feed .row .cc,#feed .row .tag{display:none}
+#feed .row{gap:9px;padding:9px 12px}
+#feed .row .ip{width:115px}
+#feed .row .svc{width:81px}
+#feed .row .badge{width:128px}
+}
+@media(max-width:820px){
+#feed .row{display:grid;grid-template-columns:1fr 1fr auto;gap:7px}
+#feed .row .msg{grid-column:1/-1;grid-row:3;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+#feed .row .follow{grid-column:3;grid-row:1/3}
+#feed .row .ip,#feed .row .svc,#feed .row .badge{width:auto;min-width:0}
+#feed .row .t{grid-column:2;grid-row:1}
+#feed .row .badge{grid-column:1;grid-row:1}
+#feed_tools{gap:5px;padding:8px}
+#feed_tools button{padding:5px 8px;font-size:11px}
+#feed_search{flex-basis:65%;margin:0;max-width:none;padding:6px}
+#feed_pause{flex:1}
+#feed_count{white-space:nowrap}
+#view_feed .panelhead{padding:9px 12px}
+#spark{display:none}
+.replayhead .rid{display:none}
+#detail{width:min(96vw,540px)}
+.replayfoot{gap:6px;padding:8px}
+.replayfoot .fbtn,.replayfoot .fsel{padding:5px 8px}
+.tline{flex-wrap:wrap}
+.tline .tm{flex-basis:100%}
+}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#splash,#jtflash.on,#confetti.on{display:none}}
 </style></head>
 <body>
@@ -367,6 +408,15 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 </div>
 <div class="panel">
 <div class="panelhead"><span data-icon="feed"></span>Event stream<span class="sp" style="flex:1"></span><span class="spark" id="spark"></span><span class="count" id="feed_count">0</span></div>
+<div class="filterbar" id="feed_tools">
+<button class="fbtn active" data-stream="all" aria-pressed="true">All</button>
+<button class="fbtn" data-stream="high" aria-pressed="false" title="Accepted logins, shell commands, POSTs, payloads and reveals">Highlights</button>
+<button class="fbtn" data-stream="shell" aria-pressed="false">Commands</button>
+<button class="fbtn" data-stream="jt" aria-pressed="false">JT</button>
+<input class="fsearch" id="feed_search" type="search" aria-label="Search recent events" placeholder="IP, command, port or path" autocomplete="off">
+<button class="fbtn" id="feed_pause" aria-pressed="false">Pause</button>
+</div>
+<div id="following" hidden><span id="follow_name"></span><button class="fbtn" id="follow_detail">History</button><button class="fbtn" id="follow_stop">Unfollow</button></div>
 <button class="newpill" id="newpill"></button>
 <div class="scroll" id="feed"></div>
 </div>
@@ -507,9 +557,12 @@ return port;
 function svcOf(e){if(!e.protocol&&!e.port)return '';return (e.protocol||'?')+(e.port?':'+publicPort(e.port):'');}
 function hms(t){return t?String(t).slice(11,19):'';}
 function summary(e){
+if(e.event==='HONEYTOKEN')return prizeLine(e.note||'')+'  ·  '+baitName(e.note||'');
+if(e.event==='CREDENTIAL')return (e.username||'user')+'  ·  '+(e.note||'login attempt');
+if(e.event==='SESSION_END')return (e.cmd_count||0)+' commands  ·  '+((e.duration_ms||0)/1000).toFixed(1)+'s';
+if(e.event==='SESSION_START')return 'Connected';
 if(e.message)return e.message;
 if(e.command)return e.command;
-if(e.username&&e.password)return e.username+' / '+e.password;
 if(e.username)return 'user='+e.username;
 if(e.url)return e.url;
 if(e.request)return e.request;
@@ -532,6 +585,7 @@ return b;
 
 function rowEl(e){
 var div=el('div','row');
+div.feedEntry=e;
 div.appendChild(el('span','t',hms(e.time)));
 div.appendChild(badgeEl(e.event));
 div.appendChild(el('span','ip',srcOf(e)));
@@ -546,6 +600,13 @@ div.appendChild(el('span','msg',summary(e)));
 if(g.kind)div.appendChild(el('span','tag',g.kind));
 if(g.returning)div.appendChild(el('span','tag ret',g.visits>=2?'returning · '+g.visits:'returning'));
 var ip=srcOf(e);
+if(e.event==='HONEYTOKEN')div.classList.add('jthit');
+if(ip&&!following){
+var follow=el('button','fbtn follow','Follow');
+follow.title='Only show activity from '+ip;
+follow.onclick=function(ev){ev.stopPropagation();followSource(ip);};
+div.appendChild(follow);
+}
 div.addEventListener('click',function(){openIP(ip);});
 return div;
 }
@@ -554,28 +615,71 @@ return div;
 // server-side /dashboard/overview rollup (see applyOverview), not the capped
 // in-page event buffer, which only ever holds the last few hundred events and so
 // undercounts a busy sensor. The feed counter is the one genuine buffer measure.
+var feedMode='all',following='',frozen=null,waiting=0;
+var feedSearch=document.getElementById('feed_search'),pauseBtn=document.getElementById('feed_pause');
+var feedModes=document.querySelectorAll('[data-stream]');
+var maxFeedRows=300,maxFeedEntries=2000;
+function feedMatch(e){
+if(following&&srcOf(e)!==following)return false;
+if(feedMode==='shell'&&e.event!=='COMMAND')return false;
+if(feedMode==='jt'&&e.event!=='HONEYTOKEN')return false;
+if(feedMode==='high'&&!NOTABLE[e.event]&&e.event!=='COMMAND'&&e.event!=='HTTP_POST'&&!(e.event==='CREDENTIAL'&&(e.note||'').startsWith('accepted')))return false;
+var q=feedSearch.value.trim().toLowerCase();
+return !q||[srcOf(e),e.event,svcOf(e),e.session,e.note,e.path,e.url,summary(e)].join(' ').toLowerCase().includes(q);
+}
 function computeStats(){
-setNum('feed_count',entries.length);
+var list=frozen||entries;
+var count=feedEl.firstChild&&feedEl.firstChild.feedEntry?feedEl.childElementCount:0;
+setNum('feed_count',count+' / '+list.length);
+document.getElementById('feed_count').title='Visible rows / recent events. Newest '+maxFeedRows+' matches shown.';
 }
 function setNum(id,v){var n=document.getElementById(id);if(n)n.textContent=v;}
-
 function renderFeed(){
-feedEl.textContent='';
-if(!entries.length){feedEl.appendChild(el('div','empty','No events yet. The console is listening.'));return;}
-for(var i=0;i<entries.length;i++)feedEl.appendChild(rowEl(entries[i]));
+var list=frozen||entries,frag=document.createDocumentFragment();
+for(var i=0;i<list.length&&frag.childElementCount<maxFeedRows;i++)if(feedMatch(list[i]))frag.appendChild(rowEl(list[i]));
+if(!frag.childElementCount)frag.appendChild(el('div','empty',list.length?'No matches in recent events.':'No events yet. The console is listening.'));
+feedEl.replaceChildren(frag);
+feedEl.scrollTop=0;pendingNew=0;showPill();computeStats();
 }
+function followSource(ip){
+following=ip;
+document.getElementById('following').hidden=!ip;
+setNum('follow_name',ip?'Following '+ip:'');
+renderFeed();
+}
+document.getElementById('follow_stop').onclick=function(){followSource('');};
+document.getElementById('follow_detail').onclick=function(){openIP(following);};
+feedModes.forEach(function(btn){btn.onclick=function(){
+feedMode=btn.dataset.stream;
+feedModes.forEach(function(b){b.classList.toggle('active',b===btn);b.setAttribute('aria-pressed',String(b===btn));});
+renderFeed();
+};});
+feedSearch.oninput=renderFeed;
+pauseBtn.onclick=function(){
+frozen=frozen?null:entries.slice();
+waiting=0;pauseBtn.textContent=frozen?'Resume':'Pause';pauseBtn.setAttribute('aria-pressed',String(!!frozen));
+if(!frozen){renderFeed();if(detailIP)scheduleDetailRefresh();}
+};
 function prepend(e){
 entries.unshift(e);
-if(entries.length>2000)entries.pop();
+var dropped=entries.length>maxFeedEntries?entries.pop():null;
+if(frozen){
+waiting++;pauseBtn.textContent='Resume · '+(waiting>maxFeedEntries?maxFeedEntries+'+':waiting);
+}else{
+if(dropped&&feedEl.lastChild&&feedEl.lastChild.feedEntry===dropped)feedEl.lastChild.remove();
+if(feedMatch(e)){
 var first=feedEl.firstChild;
-if(first&&first.className==='empty')feedEl.textContent='';
+if(first&&first.classList.contains('empty'))feedEl.textContent='';
 var atTop=feedEl.scrollTop<40;
 var node=rowEl(e);
 node.classList.add('new');
 node.style.setProperty('--flash',flashColor(e.event));
 feedEl.insertBefore(node,feedEl.firstChild);
+if(feedEl.childElementCount>maxFeedRows)feedEl.lastChild.remove();
 if(atTop){feedEl.scrollTop=0;}else{pendingNew++;showPill();}
-computeStats();
+}
+if(!feedEl.firstChild)renderFeed();else computeStats();
+}
 sparkBump();
 notify(e);
 bumpUnseen();
@@ -585,7 +689,7 @@ bumpUnseen();
 // instead of lagging up to the poll interval. High-volume events stay on the timer.
 if(curView==='sources'||curView==='recon'||NOTABLE[e.event])scheduleOverview();
 if(curView==='honeytokens'&&e.event==='HONEYTOKEN'&&!htTimer)htTimer=setTimeout(function(){htTimer=0;loadHoneytokens();},700);
-if(curView==='payloads'&&e.event==='DOWNLOAD_ATTEMPT')loadPayloads();
+if(curView==='payloads'&&e.event==='DOWNLOAD_ATTEMPT'&&!payloadT)payloadT=setTimeout(function(){payloadT=0;loadPayloads();},800);
 // Update the live rail the instant an event streams, from the event's own data, so
 // a new session pops in immediately rather than waiting on the poll; scheduleActive
 // then reconciles with the backend (country, ISP, verdict, recorded flag).
@@ -593,7 +697,7 @@ if(e.event==='SESSION_START')addActiveOptimistic(e);
 else if(e.event==='SESSION_END')removeActiveSession(e.session);
 else if(e.event==='COMMAND')bumpActiveCmds(e.session);
 if(e.event==='SESSION_START'||e.event==='SESSION_END')scheduleActive();
-if(detailIP&&srcOf(e)===detailIP)scheduleDetailRefresh();
+if(detailIP&&srcOf(e)===detailIP&&!frozen)scheduleDetailRefresh();
 }
 
 var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['JT Reveals','Backstage with Justin, 1999 · times in UTC']};
@@ -789,6 +893,7 @@ div.appendChild(el('span','msg',a.agent));
 div.appendChild(el('span','t',a.sources+(a.sources===1?' src':' srcs')));
 return div;
 }
+var surfaceKey='';
 function loadOverview(){
 fetch('/dashboard/overview',{credentials:'same-origin'})
 .then(function(r){return r.json();})
@@ -817,6 +922,8 @@ setNum('s_sessions',sc.sessions||0);setNum('s_ips',sc.sources||0);setNum('s_dl',
 setNum('s_ht',sc.bait||0);setNum('s_scans',sc.port_scans||0);setNum('nav_ht',sc.bait||0);setNum('nav_pl',sc.downloads||0);
 var bv=document.getElementById('build_ver');if(bv&&overview.version)bv.textContent=overview.version;
 var surf=overview.surface||[],up=surf.filter(function(x){return x.listening;}).length;
+var key=JSON.stringify(surf.map(function(x){return [x.port,x.public_port];}));
+if(surfaceKey!==key){surfaceKey=key;if(entries.length&&!frozen)renderFeed();}
 var sensor=document.getElementById('sensor_status');
 sensor.hidden=!surf.length;sensor.classList.toggle('warn',up!==surf.length);
 sensor.textContent=up+'/'+surf.length+' listening';
@@ -912,6 +1019,7 @@ div.addEventListener('click',function(){openIP(s.ip);});
 return div;
 }
 
+var payloadT=0;
 function loadPayloads(){
 fetch('/dashboard/payloads',{credentials:'same-origin'})
 .then(function(r){return r.json();})
@@ -962,28 +1070,32 @@ return div;
 var detailEl=document.getElementById('detail');
 var detailBody=document.getElementById('detailbody');
 var backdrop=document.getElementById('backdrop');
-function closeDrawer(){detailIP=null;detailEl.classList.remove('open');backdrop.classList.remove('open');}
+var drawerVersion=0,drawerRequest=null;
+function closeDrawer(){detailIP=null;drawerVersion++;if(drawerRequest)drawerRequest.abort();drawerRequest=null;detailEl.classList.remove('open');backdrop.classList.remove('open');}
 document.getElementById('detail_close').addEventListener('click',closeDrawer);
 backdrop.addEventListener('click',closeDrawer);
 
 function openIP(ip){
 if(!ip)return;
-detailIP=ip;
-fetch('/dashboard/ip/'+encodeURIComponent(ip),{credentials:'same-origin'})
-.then(function(r){return r.json();})
-.then(function(d){renderDetail(ip,d.entries||[],d.profile||null);})
-.catch(function(){});
+closeDrawer();detailIP=ip;
+refreshDetail(true);
 }
-// scheduleDetailRefresh coalesces a burst of events from the open IP into one
-// re-fetch; refreshDetail re-renders the drawer while preserving scroll position.
-function scheduleDetailRefresh(){if(detailT)return;detailT=setTimeout(function(){detailT=0;refreshDetail();},400);}
-function refreshDetail(){
+function scheduleDetailRefresh(){if(detailT)return;detailT=setTimeout(function(){detailT=0;refreshDetail(false);},1000);}
+function refreshDetail(initial){
 if(!detailIP)return;
-var ip=detailIP,keep=detailBody.scrollTop;
-fetch('/dashboard/ip/'+encodeURIComponent(ip),{credentials:'same-origin'})
-.then(function(r){return r.json();})
-.then(function(d){if(detailIP===ip){renderDetail(ip,d.entries||[],d.profile||null,true);detailBody.scrollTop=keep;}})
-.catch(function(){});
+if(!initial&&drawerRequest){scheduleDetailRefresh();return;}
+var ip=detailIP,version=++drawerVersion;
+drawerRequest=new AbortController();
+fetch('/dashboard/ip/'+encodeURIComponent(ip),{credentials:'same-origin',signal:drawerRequest.signal})
+.then(function(r){if(!r.ok)throw Error();return r.json();})
+.then(function(d){
+if(version!==drawerVersion)return;
+var pos=detailBody.scrollTop;
+renderDetail(ip,d.entries||[],d.profile||null,!initial,d.capped);
+if(!initial)detailBody.scrollTop=pos;
+})
+.catch(function(){if(version===drawerVersion&&initial)toast({icon:'sources',title:'History unavailable',body:ip});})
+.finally(function(){if(version===drawerVersion)drawerRequest=null;});
 }
 function sect(title){detailBody.appendChild(el('div','sect',title));}
 
@@ -1047,15 +1159,23 @@ if((profile.visits||[]).length)box.appendChild(buildTimeline(profile));
 return box;
 }
 
-function renderDetail(ip,list,profile,preserve){
+function renderDetail(ip,list,profile,preserve,capped){
 document.getElementById('detail_ip').textContent=ip;
-document.getElementById('detail_sub').textContent=list.length+' events';
+document.getElementById('detail_sub').textContent=(capped?'Newest ':'')+list.length+' events · UTC';
 detailBody.textContent='';
 if(profile&&profile.kind)detailBody.appendChild(buildAssessment(profile));
-var sessions={},creds=[],cmds=[],dls=[];
+var sessions=new Map(),creds=[],cmds=[],dls=[];
 for(var i=0;i<list.length;i++){
 var e=list[i];
-if(e.session)sessions[e.session]=(sessions[e.session]||0)+1;
+if(e.session){
+var visit=sessions.get(e.session)||{actions:[],count:0};
+visit.count++;visit.last=e;
+if(e.event==='HONEYTOKEN'||e.event==='COMMAND'||e.event==='HTTP_REQUEST'||e.event==='CREDENTIAL'||e.event==='DOWNLOAD_ATTEMPT'||e.event==='EXEC_ATTEMPT'){
+visit.actions.push(summary(e).slice(0,120));
+if(visit.actions.length>4)visit.actions.shift();
+}
+sessions.delete(e.session);sessions.set(e.session,visit);
+}
 if(e.username||e.password)creds.push(e);
 // Only genuine shell commands: EXEC_ATTEMPT/DOWNLOAD_ATTEMPT carry a derived
 // 'command' field too (e.g. "pipe-to-bash: ...", "base64 -d: ..."), and counting
@@ -1063,30 +1183,43 @@ if(e.username||e.password)creds.push(e);
 if(e.event==='COMMAND')cmds.push(e);
 if(e.event==='DOWNLOAD_ATTEMPT')dls.push(e);
 }
-var sids=Object.keys(sessions);
-sect('Sessions ('+sids.length+')');
+var sids=Array.from(sessions.keys()).reverse();
+sect('Sessions ('+sids.length+') · most recent first');
 if(!sids.length)detailBody.appendChild(el('div','item muted','none'));
-var srows={},unknown=[];
-for(var a=0;a<sids.length;a++){
-var it=el('div','item');
-it.appendChild(el('span',null,sids[a]+'  ('+sessions[sids[a]]+' events)'));
-srows[sids[a]]=it;
-if(recordings[sids[a]])addReplayLink(it,sids[a]);
-else unknown.push(sids[a]);
-detailBody.appendChild(it);
-}
-// Replay controls for casts not yet known appear as soon as the targeted check
-// answers; rows from a superseded render are detached, so late answers are inert.
-checkRecordings(unknown,function(){
-for(var u=0;u<unknown.length;u++)if(recordings[unknown[u]])addReplayLink(srows[unknown[u]],unknown[u]);
+var sessionBox=el('div','visitlist'),more=el('button','fbtn','Older sessions');
+detailBody.appendChild(sessionBox);
+detailBody.appendChild(more);
+function nextSessions(){
+var batch=sids.splice(0,20),rows=new Map();
+batch.forEach(function(id){
+var v=sessions.get(id),it=el('div','item visit');
+var meta=el('div','visitmeta',hms(v.last.time)+'  '+svcOf(v.last)+'  ·  '+v.count+' events');
+meta.title=id;it.appendChild(meta);
+if(v.actions.length)it.appendChild(el('div','trail',v.actions.join('  →  ')));
+rows.set(id,meta);sessionBox.appendChild(it);
 });
+more.hidden=!sids.length;
+if(!batch.length)return;
+fetch('/dashboard/recordings?ids='+encodeURIComponent(batch.join(',')),{credentials:'same-origin'})
+.then(function(r){return r.json();})
+.then(function(d){(d.recordings||[]).forEach(function(id){if(rows.has(id))addReplayLink(rows.get(id),id);});})
+.catch(function(){});
+}
+more.onclick=nextSessions;nextSessions();
 sect('Credentials ('+creds.length+')');
 if(!creds.length)detailBody.appendChild(el('div','item muted','none'));
-for(var b=0;b<creds.length;b++){
-var c=creds[b],txt=(c.username||'')+' / '+(c.password||'');
-if(c.protocol)txt+='   ['+c.protocol+(c.port?':'+publicPort(c.port):'')+']';
-detailBody.appendChild(el('div','item',txt));
+creds.forEach(function(c){
+var row=el('div','item',summary(c)+'   ['+svcOf(c)+']');
+if(c.password){
+var button=el('button','fbtn','Show password'),value=el('span',null,'');
+button.onclick=function(){
+value.textContent=value.textContent?'':'  '+c.password;
+button.textContent=value.textContent?'Hide':'Show password';
+};
+row.appendChild(button);row.appendChild(value);
 }
+detailBody.appendChild(row);
+});
 sect('Commands ('+cmds.length+')');
 if(!cmds.length)detailBody.appendChild(el('div','item muted','none'));
 for(var m=0;m<cmds.length;m++)detailBody.appendChild(el('div','item',cmds[m].command||summary(cmds[m])));
@@ -1107,21 +1240,10 @@ if(!preserve)detailBody.scrollTop=0;
 detailEl.classList.add('open');backdrop.classList.add('open');
 }
 
-// recordings caches which session ids have a cast on disk. It is filled by
-// targeted ?ids= checks for the sessions actually on screen: the recording ring
-// can hold tens of thousands of casts, so the full listing is never fetched.
-var recordings={};
-function checkRecordings(ids,cb){
-if(!ids.length){cb();return;}
-fetch('/dashboard/recordings?ids='+ids.join(','),{credentials:'same-origin'})
-.then(function(r){return r.json();})
-.then(function(d){var got=d.recordings||[];for(var i=0;i<got.length;i++)recordings[got[i]]=true;cb();})
-.catch(function(){cb();});
-}
 function addReplayLink(it,id){
 if(it.__rp)return;
 it.__rp=1;
-var rp=el('span','replaylink','replay');
+var rp=el('button','replaylink','▶ Replay');
 rp.addEventListener('click',function(){playCast(id);});
 it.appendChild(rp);
 }
@@ -1212,23 +1334,41 @@ return out;
 }
 function playCast(id){
 openTheater(id,'Session replay');
-document.getElementById('replay_meta').textContent='replay 1.6x';
+document.getElementById('replay_meta').textContent='Loading';
 document.getElementById('replay_foot').textContent='recorded session';
 var generation=replayGeneration;
 fetch('/dashboard/cast/'+encodeURIComponent(id),{credentials:'same-origin'})
 .then(function(r){if(!r.ok)throw Error();return r.text();})
 .then(function(text){if(generation===replayGeneration)playFrames(parseCast(text),generation);})
-.catch(function(){if(generation===replayGeneration)termEl.textContent='(recording unavailable)';});
+.catch(function(){if(generation===replayGeneration){termEl.textContent='(recording unavailable)';document.getElementById('replay_meta').textContent='Unavailable';}});
 }
 function playFrames(frames,generation){
 replayActive=true;
-var i=0;
+var i=0,speed=1.6,timer=0,paused=false;
+var foot=document.getElementById('replay_foot'),meta=document.getElementById('replay_meta');
+foot.textContent='';
+var pause=el('button','fbtn','Pause'),again=el('button','fbtn','Restart'),rate=el('select','fsel'),position=el('span');
+rate.setAttribute('aria-label','Playback speed');
+[0.5,1,1.6,2,4,8].forEach(function(v){rate.appendChild(optEl(String(v),v+'×'));});
+rate.value=String(speed);
+rate.onchange=function(){speed=Number(rate.value);};
+foot.append(pause,again,rate,position);
+pause.onclick=function(){
+paused=!paused;pause.textContent=paused?'Resume':'Pause';
+if(paused)clearTimeout(timer);else step();
+};
+again.onclick=function(){
+clearTimeout(timer);i=0;paused=false;termEl.textContent='';pause.disabled=false;pause.textContent='Pause';step();
+};
 function step(){
-if(!replayActive||generation!==replayGeneration||i>=frames.length)return;
+if(!replayActive||generation!==replayGeneration||paused)return;
+if(i>=frames.length){pause.disabled=true;meta.textContent=frames.length?'Finished':'No frames';return;}
+meta.textContent='Idle gaps shortened';
+position.textContent=Number(frames[i].t).toFixed(1)+'s / '+Number(frames[frames.length-1].t).toFixed(1)+'s';
 appendTerm(frames[i].d,frames[i].inp);
 var gap=i+1<frames.length?Math.min(frames[i+1].t-frames[i].t,1.2):0;
 i++;
-setTimeout(step,Math.max(gap*1000/1.6,8));
+timer=setTimeout(step,Math.max(gap*1000/speed,8));
 }
 step();
 }
@@ -1398,7 +1538,7 @@ var fresh=s&&!knownIPs[s];
 if(fresh)rememberIP(s);
 // Keep the new-source bookkeeping above even for a backfilled burst, but mute
 // the alarms below so a reconnect cannot replay them as a storm.
-if(suppressNotify)return;
+if(suppressNotify||frozen)return;
 if(fresh&&hydrated)toast({icon:'sources',event:'SESSION_START',title:'New source',body:s,ip:s});
 if(e.event==='HONEYTOKEN'){prizeMoment(e);return;}
 if(NOTABLE[e.event]){toast({icon:'downloads',event:e.event,title:labelOf(e.event),body:(summary(e)?summary(e)+'  ':'')+s,ip:s});playAlert();}
@@ -1505,7 +1645,11 @@ spkEl.textContent='';
 var mx=1,i;for(i=0;i<spk.length;i++)if(spk[i]>mx)mx=spk[i];
 for(i=0;i<spk.length;i++){var bar=document.createElement('i');bar.style.height=Math.max(Math.round(spk[i]/mx*100),8)+'%';if(spk[i]>0)bar.style.background='var(--acc)';spkEl.appendChild(bar);}
 }
-function sparkBump(){spk[spk.length-1]++;renderSpark();}
+var sparkPending=false;
+function sparkBump(){
+spk[spk.length-1]++;
+if(!sparkPending){sparkPending=true;requestAnimationFrame(function(){sparkPending=false;renderSpark();});}
+}
 function sparkTick(){spk.push(0);if(spk.length>SPK)spk.shift();renderSpark();}
 
 // --- confetti (prize burst) ------------------------------------------------
@@ -1533,18 +1677,18 @@ confRAF=0;confP=[];cctx.clearRect(0,0,confCanvas.width,confCanvas.height);confCa
 }
 
 function load(){
+setConn(false);
 fetch('/dashboard/log?limit=200',{credentials:'same-origin'})
 .then(function(r){return r.json();})
-.then(function(d){entries=d.entries||[];for(var i=0;i<entries.length;i++){var s=srcOf(entries[i]);if(s)rememberIP(s);}renderFeed();computeStats();if(curView==='sources')renderSources();})
-.catch(function(){});
+.then(function(d){entries=d.entries||[];for(var i=0;i<entries.length;i++){var s=srcOf(entries[i]);if(s)rememberIP(s);}renderFeed();connect(d.cursor);})
+.catch(function(){connect();});
 }
-function connect(){
-var es=new EventSource('/dashboard/events');
+function connect(cursor){
+var es=new EventSource('/dashboard/events'+(cursor?'?after='+encodeURIComponent(cursor):''));
 es.onopen=function(){
 setConn(true);
-// The first open seeks to end-of-file, so there is no backlog. A later open is
-// a reconnect that backfills every missed event at once; mute the alarms for a
-// moment while that burst drains, then resume live alerting.
+// First open uses the snapshot cursor. On reconnect the server gives the
+// browser's last event ID precedence. Mute alarms during the catch-up burst.
 if(sseStarted){suppressNotify=true;if(suppressT)clearTimeout(suppressT);suppressT=setTimeout(function(){suppressNotify=false;suppressT=0;},1500);}
 sseStarted=true;
 };
@@ -1648,7 +1792,7 @@ renderSpark();setInterval(sparkTick,2500);
 try{if(localStorage.getItem('sweetty_snd')==='1')setSound(true);}catch(x){}
 document.addEventListener('pointerdown',gestureResume);
 setTimeout(function(){hydrated=true;},1500);
-load();connect();loadConsoles();loadOverview();loadActive();
+load();loadConsoles();loadOverview();loadActive();
 // Refresh the recon rollup (and the port-scan stat card it feeds) on a slow,
 // bounded timer so it stays current without re-reading the whole log per event.
 setInterval(loadOverview,30000);

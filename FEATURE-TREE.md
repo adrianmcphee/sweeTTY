@@ -164,6 +164,9 @@ network, executing attacker input, or writing to the host disk.
 
 ## Portal (VISION §6)
 
+- **The feed starts at the end of the last complete snapshot line.** The newest entries load from the log tail. SSE resumes at the snapshot offset and gives a reconnect ID precedence. _internal/portal: TestFeedSnapshotHandoff, TestFeedTailAcrossBlocks_
+- **The live feed has search, source focus, highlights and pause.** The browser bounds the feed and renders recent actions in the session drawer. Credential passwords have a reveal control. Replay has speed, pause and restart controls. The dashboard content policy permits the embedded script by hash. _internal/portal: TestDashboardFeedTools, TestDashboardScriptElementIDsResolve_
+
 - **The tunnel rejects non-loopback hosts and cross-origin browser reads and writes** and marks local responses private to the origin and uncached. _internal/portal: TestTunnelBoundary_
 - **The portal binds loopback and serves the dashboard over plain HTTP with no application auth**: the root and every data route answer directly with no cookie and no login redirect, the served HTML reaches nothing off-host, and every script-referenced element id resolves. _internal/portal: TestNoAuthServesDashboardDirectly, TestServedHTMLReachesNothingOffHost, TestDashboardScriptElementIDsResolve_
 - **The SSE feed uses byte-offset ids, resumes from Last-Event-ID, skips history on a fresh connect, ignores an unusable id, and streams appended lines**. _internal/portal: TestEventsFeedIDIsByteOffset, TestEventsFeedResumesFromLastEventID, TestEventsFeedFreshConnectSkipsExisting, TestEventsFeedIgnoresUnusableLastEventID, TestEventsFeedStreamsAppendedLines_
