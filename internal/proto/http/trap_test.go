@@ -60,7 +60,7 @@ func TestWPLoginRevealsOnlyAfterWork(t *testing.T) {
 	if !strings.HasPrefix(resp, "HTTP/1.1 200") {
 		t.Fatalf("wp-admin after break-in should be 200: %q", firstLine(resp))
 	}
-	if !strings.Contains(resp, "You did the work") {
+	if !strings.Contains(resp, "Justin@nsync.invalid") {
 		t.Fatalf("dashboard chrome is missing: %q", firstLine(resp))
 	}
 	if !strings.Contains(resp, jtArtBody) {
@@ -133,7 +133,7 @@ func TestWPDeepReveal(t *testing.T) {
 		}
 	}
 	resp, _ := pr.respondWordPress(nil, src, "GET", "/wp-admin/", "")
-	if !strings.Contains(resp, "Restore complete") || !strings.Contains(resp, jtBackupBody) {
+	if !strings.Contains(resp, "Justin, JC, Chris, Joey and Lance") || !strings.Contains(resp, "Subscriber") || !strings.Contains(resp, jtBackupBody) {
 		t.Fatalf("deep reveal not shown after %d views: %q", wpDeepAfter, firstLine(resp))
 	}
 }

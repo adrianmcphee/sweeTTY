@@ -390,7 +390,15 @@ func TestBackupRevealAcrossProfiles(t *testing.T) {
 					continue
 				}
 				assertContentLength(t, route, resp)
-				if !strings.Contains(resp, "data:image/jpeg;base64,/9j/") || !strings.Contains(resp, "backup singer") || strings.Contains(resp, "untrusted") || len(resp) > 80<<10 {
+				wantLine := "It’s gonna be MAAIIII."
+				switch route {
+				case "/backup.sql":
+					wantLine = "No Strings Attached."
+				case "/backup.zip":
+					wantLine = "Bye Bye Bye."
+				}
+				if !strings.Contains(resp, "*NSYNC") || !strings.Contains(resp, wantLine) ||
+					!strings.Contains(resp, "data:image/jpeg;base64,/9j/") || strings.Contains(resp, "untrusted") || len(resp) > 80<<10 {
 					t.Fatalf("unexpected backup body on %s", route)
 				}
 			}

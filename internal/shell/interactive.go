@@ -79,7 +79,11 @@ func (sh *Shell) isLootImage(abs string) bool {
 // reveal art, LF-terminated; emit() translates newlines to CRLF on the way out.
 func (sh *Shell) revealForLoot(kind, abs, cmd string) string {
 	sh.s.LogHoneytoken(kind+":"+path.Base(abs), cmd)
-	return strings.TrimRight(randomReveal(), "\n") + "\n"
+	art := strings.TrimRight(randomReveal(), "\n") + "\n"
+	if sh.p != nil && abs == sh.p.RecoveryImage() {
+		return "Who’s got root?\n" + art + "It’s gonna be MAAIIII.\n"
+	}
+	return art
 }
 
 // lootImageBytes returns the real image handed over when a bait file is base64'd
@@ -1112,11 +1116,11 @@ func (sh *Shell) iVault(args []string) int {
 	case "wallet", "balance", "balances", "bw":
 		sh.s.Writeln("Connecting to wallet daemon at 127.0.0.1:8332 ...")
 		sh.pause(700 * time.Millisecond)
-		sh.s.Writeln("Balance: 0 BTC. Outstanding royalties: disputed.")
+		sh.s.Writeln("Balance: 0 BTC. Last payment split five ways: Justin, JC, Chris, Joey, Lance.")
 	default:
 		sh.s.Writeln("Unlocking vault ...")
 		sh.pause(700 * time.Millisecond)
-		sh.s.Writeln("Master password accepted. Loading emergency contact ...")
+		sh.s.Writeln("Password strings recovered: 0. No Strings Attached.")
 	}
 	sh.pause(900 * time.Millisecond)
 	sh.s.Writeln("")

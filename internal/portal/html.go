@@ -335,7 +335,7 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 <div class="navitem" data-view="sources"><span data-icon="sources"></span><span class="grow">Sources</span><span class="navbadge" id="nav_src">0</span></div>
 <div class="navitem" data-view="recon"><span data-icon="scan"></span><span class="grow">Recon</span></div>
 <div class="navitem" data-view="payloads"><span data-icon="downloads"></span><span class="grow">Payload pulls</span><span class="navbadge" id="nav_pl">0</span></div>
-<div class="navitem" data-view="honeytokens"><span data-icon="bait"></span><span class="grow">90s JT Reveals</span><span class="navbadge" id="nav_ht">0</span></div>
+<div class="navitem" data-view="honeytokens"><span data-icon="bait"></span><span class="grow">*NSYNC Reveals</span><span class="navbadge" id="nav_ht">0</span></div>
 <div class="navsec" id="consoles_sec" style="display:none">Consoles</div>
 <div id="consoles"></div>
 </nav>
@@ -361,7 +361,7 @@ nav{flex:1;overflow-y:auto;padding:4px 10px 10px}
 <div class="card statcard"><div class="top"><span class="ico t-blue" data-icon="sessions"></span><span class="lbl">Sessions</span></div><div class="num" id="s_sessions">0</div></div>
 <div class="card statcard"><div class="top"><span class="ico t-green" data-icon="ips"></span><span class="lbl">Unique sources</span></div><div class="num" id="s_ips">0</div></div>
 <div class="card statcard click" id="dl_card"><div class="top"><span class="ico t-red" data-icon="downloads"></span><span class="lbl">Payload pulls</span></div><div class="num" id="s_dl">0</div></div>
-<div class="card statcard click" id="bait_card"><div class="top"><span class="ico t-teal" data-icon="bait"></span><span class="lbl">90s JT Reveals</span></div><div class="num" id="s_ht">0</div></div>
+<div class="card statcard click" id="bait_card"><div class="top"><span class="ico t-teal" data-icon="bait"></span><span class="lbl">*NSYNC Reveals</span></div><div class="num" id="s_ht">0</div></div>
 <div class="card statcard click" id="scan_card"><div class="top"><span class="ico t-red" data-icon="scan"></span><span class="lbl">Port scans</span></div><div class="num" id="s_scans">0</div></div>
 </div>
 <div class="panel">
@@ -595,7 +595,7 @@ if(e.event==='SESSION_START'||e.event==='SESSION_END')scheduleActive();
 if(detailIP&&srcOf(e)===detailIP)scheduleDetailRefresh();
 }
 
-var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['90s JT Reveals','all-time bait activity · times in UTC']};
+var VIEWS={feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','every host that has touched the honeypot'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['*NSYNC Reveals','JT’s greatest hits · times in UTC']};
 var curView='feed';
 function showView(name){
 curView=name;
@@ -874,7 +874,7 @@ setNum('htv_count',d.total||0);setNum('ht_unique',(d.unique_srcs||0)+(d.sources_
 setNum('ht_baits',toks.length+(d.tokens_capped?'+':''));
 setNum('ht_top',toks.length?baitName(toks[0])+'  ×'+byTok[toks[0]]:'Waiting for a bite');
 box.textContent='';
-if(!d.total){box.appendChild(el('div','empty','No reveals yet. The backup singer is on standby.'));return;}
+if(!d.total){box.appendChild(el('div','empty','No reveals yet. Justin is still in hair and makeup.'));return;}
 var matches=[];
 if(htMode==='recent'){
 var recent=d.recent||[];
@@ -1360,7 +1360,7 @@ var suppressNotify=false,sseStarted=false,suppressT=0;
 // that drives the Sources and Recon views and the port-scan stat card.
 var overview=null,overviewT=0;
 var NOTABLE={DOWNLOAD_ATTEMPT:1,EXEC_ATTEMPT:1,HONEYTOKEN:1};
-var LABELS={DOWNLOAD_ATTEMPT:'Payload pull',EXEC_ATTEMPT:'Exec attempt',HONEYTOKEN:'90s JT Reveal'};
+var LABELS={DOWNLOAD_ATTEMPT:'Payload pull',EXEC_ATTEMPT:'Exec attempt',HONEYTOKEN:'*NSYNC Reveal'};
 function labelOf(ev){return LABELS[ev]||ev;}
 
 // flashColor turns an event colour into the translucent tint a new row briefly
@@ -1406,15 +1406,24 @@ if(NOTABLE[e.event]){toast({icon:'downloads',event:e.event,title:labelOf(e.event
 // A honeytoken trip is the whole point of the trap: the attacker took the bait.
 // We mark it with a gold toast (a wink to turn-of-the-millennium pop), a confetti
 // burst, and an upbeat synthesized riff when sound is on.
-var PRIZE_LINES=['Bye bye bye: they took the bait','It’s gonna be ME: bait tripped','Cry me a river: attacker snared','SexyBack? more like trace-back','No strings attached, just a honeytoken'];
-var prizeIdx=0,lastPrize=0;
+// Match the console punchline to the bait the visitor actually opened.
+function prizeLine(token){
+if(token==='web-backup:/backup.sql'||token==='vault:vault')return 'No Strings Attached.';
+if(token==='web-backup:/backup.zip')return 'Bye Bye Bye.';
+if(token==='jt-reveal:wp-admin-backup')return 'Five admins. One boy band.';
+if(token==='jt-reveal:wp-admin')return 'Justin got the password reset.';
+if(token.startsWith('loot-grab:'))return 'One JPEG. Five-part harmony.';
+if(token.startsWith('vault:'))return 'The royalties went five ways.';
+return 'It’s gonna be MAAIIII.';
+}
+var lastPrize=0;
 function reducedMotion(){return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function prizeMoment(e){
 // Keep busy web baits from covering the console with continuous celebrations.
 if(Date.now()-lastPrize<7000)return;
 lastPrize=Date.now();
-var line=PRIZE_LINES[prizeIdx%PRIZE_LINES.length];prizeIdx++;
-toast({prize:true,icon:'star',title:'⭐ ULTIMATE PRIZE',body:line+'  '+srcOf(e),ip:srcOf(e)});
+var token=e.note||'';
+toast({prize:true,icon:'star',title:prizeLine(token),body:srcOf(e)+' · '+baitName(token),ip:srcOf(e)});
 if(!reducedMotion()){burstConfetti();flashJT();}
 playPrize();
 }

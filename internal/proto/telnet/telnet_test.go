@@ -748,7 +748,9 @@ func TestBaitImageRevealsTheGag(t *testing.T) {
 func TestHoneytokenVaultIsTracked(t *testing.T) {
 	h, p := setup(t, "ubuntu")
 	login(t, h, p, "root")
-	run(h, "vault")
+	if out := run(h, "vault"); !strings.Contains(out, "No Strings Attached.") {
+		t.Fatal("missing vault reveal")
+	}
 	e, ok := h.WaitEvent("HONEYTOKEN", 3*time.Second)
 	if !ok {
 		t.Fatal("running the fake vault did not log a HONEYTOKEN event")
@@ -1116,7 +1118,7 @@ func TestRecoveryPhotoOnFirstHost(t *testing.T) {
 	if _, ok := h.FindEvent("HONEYTOKEN"); ok {
 		t.Fatal("inspection consumed the reveal")
 	}
-	if !strings.Contains(run(h, "cat "+bait), "\x1b[38;5;") {
+	if out := run(h, "cat "+bait); !strings.Contains(out, "\x1b[38;5;") || !strings.Contains(out, "It’s gonna be MAAIIII.") {
 		t.Fatal("missing portrait")
 	}
 	if e, ok := h.FindEvent("HONEYTOKEN"); !ok || e.Session == "" || e.Command != "cat "+bait {

@@ -607,7 +607,7 @@ h1{font-weight:400;font-size:23px;margin:0 0 8px}
 <body class="wp-admin wp-core-ui">
 <div id="wpwrap">
 <h1>Dashboard</h1>
-<p>Howdy, admin. You did the work. Here are the secrets.</p>
+<p>Howdy, admin. Your password reset request has been sent to Justin@nsync.invalid.</p>
 <div class="caca">%s</div>
 </div>
 </body>
@@ -633,7 +633,8 @@ h1{font-weight:400;font-size:23px;margin:0 0 8px}
 <body class="wp-admin wp-core-ui">
 <div id="wpwrap">
 <h1>Backups</h1>
-<p>Restore complete. We found one more member of the group. It is still Justin.</p>
+<p>Restore complete. Five administrators recovered: Justin, JC, Chris, Joey and Lance.</p>
+<p>Your role: Subscriber.</p>
 <div class="caca">%s</div>
 </div>
 </body>
