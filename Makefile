@@ -8,7 +8,7 @@ PKG := ./...
 # back to a describe/short-sha so local builds stay traceable; the release
 # workflow overrides VERSION with the pushed tag. Keep these flags identical to
 # scripts/build-release.sh so `make build` and the release stamp the same way.
-VERSION    ?= $(shell git describe --tags --exact-match 2>/dev/null || git describe --tags --always --dirty 2>/dev/null || echo dev)
+VERSION    ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 GIT_COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 BUILD_DATE ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS    := -s -w \

@@ -222,3 +222,23 @@ func TestProgressBar(t *testing.T) {
 		t.Fatalf("50%%: %q", got)
 	}
 }
+
+func TestLocalProxyBind(t *testing.T) {
+	for _, tc := range []struct {
+		proxy bool
+		cidrs []string
+		local bool
+	}{{true, nil, true}, {false, nil, false}, {true, []string{"192.0.2.0/24"}, false}} {
+		srv := New(0, nil, scanStub{})
+		srv.ProxyProtocol = tc.proxy
+		srv.SetTrustedProxies(tc.cidrs)
+		if err := srv.Listen(); err != nil {
+			t.Fatal(err)
+		}
+		host, _, err := net.SplitHostPort(srv.Addr())
+		srv.Close()
+		if err != nil || net.ParseIP(host).IsLoopback() != tc.local {
+			t.Errorf("bind for %+v: %q, %v", tc, host, err)
+		}
+	}
+}

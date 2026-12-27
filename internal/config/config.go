@@ -19,6 +19,7 @@ import (
 const defaultPortalPort = 8888
 
 type Config struct {
+	Profile           string         `json:"profile,omitempty"` // first-run persona profile for externally rendered configurations
 	PortalPort        int            `json:"portal_port"`
 	LogFile           string         `json:"log_file"`
 	ProxyProtocol     bool           `json:"proxy_protocol,omitempty"`      // parse an HAProxy PROXY header per connection to recover the real source IP (HAProxy edge topology)
@@ -115,6 +116,7 @@ func Generate(p *persona.Persona) Config {
 		listeners = append(listeners, Listener{Port: s.Port, Protocol: s.Protocol, Persona: s.Style})
 	}
 	return Config{
+		Profile:    p.Profile,
 		PortalPort: defaultPortalPort,
 		PortalBind: "127.0.0.1",
 		LogFile:    "sweetty.log",
@@ -187,4 +189,18 @@ func WriteDefault(path string) error {
 	defer f.Close()
 	_, err = f.Write(out)
 	return err
+}
+
+// LoadPersona records public service ports, including when HAProxy fronts
+// different backend ports. The synthetic host never advertises those backends.
+func (c Config) LoadPersona(configPath string) (*persona.Persona, error) {
+	services := make([]persona.ServiceSpec, 0, len(c.Listeners))
+	for _, lc := range c.Listeners {
+		port := lc.PublicPort
+		if port == 0 {
+			port = lc.Port
+		}
+		services = append(services, persona.ServiceSpec{Port: port, Protocol: lc.Protocol, Style: lc.Persona})
+	}
+	return persona.LoadOrCreateFor(c.PersonaPath(configPath), c.Profile, services)
 }

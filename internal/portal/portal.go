@@ -9,10 +9,12 @@ package portal
 import (
 	"embed"
 	"encoding/json"
+	"fmt"
 	"io"
 	mrand "math/rand/v2"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"sweetty/internal/config"
@@ -128,12 +130,50 @@ func (p *Portal) Start() error {
 	// long-lived response that a blanket write deadline would sever.
 	srv := &http.Server{
 		Addr:              addr(p.cfg.PortalBind, p.cfg.PortalPort),
-		Handler:           p.engine(),
+		Handler:           p.tunnelHandler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	return srv.ListenAndServe()
+	if !loopbackHost(p.cfg.PortalBind) {
+		return fmt.Errorf("portal bind must be loopback")
+	}
+	if strings.EqualFold(p.cfg.PortalBind, "localhost") {
+		srv.Addr = addr("127.0.0.1", p.cfg.PortalPort)
+	}
+	ln, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("portal listening %s\n", ln.Addr())
+	return srv.Serve(ln)
+}
+
+func loopbackHost(host string) bool {
+	return strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()
+}
+
+// A browser can reach a local tunnel from an unrelated page. Check Host
+// independently of DNS and reject cross-origin requests, including reads
+// of recordings and writes through a configured console proxy.
+func (p *Portal) tunnelHandler() http.Handler {
+	next := http.NewCrossOriginProtection().Handler(p.engine())
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.Host)
+		if err != nil {
+			host = strings.TrimSuffix(strings.TrimPrefix(r.Host, "["), "]")
+		}
+		site := r.Header.Get("Sec-Fetch-Site")
+		origin := r.Header.Get("Origin")
+		if !loopbackHost(host) || (site != "" && site != "same-origin" && site != "none") ||
+			(origin != "" && !strings.EqualFold(origin, "http://"+r.Host)) {
+			http.Error(w, "use the local SSH tunnel", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // engine builds the request multiplexer with all routes wired. It is split out

@@ -140,6 +140,7 @@ network, executing attacker input, or writing to the host disk.
 - **A bare connect that sends nothing is logged as a port scan and dropped**. _internal/server: TestBareConnectIsPortScan_
 - **PROXY protocol v1 and v2 recover the real source; no header is left unparsed; unknown and malformed headers are handled**. _internal/proxyproto: TestV1Recovers, TestV2Recovers, TestNoHeaderUntouched, TestV1UnknownIsNoAddress, TestMalformedV1IsError; internal/server: TestProxyProtocolRecoversRealSource, TestProxyProtocolFallsBackWithoutHeader, TestProxyProtocolMalformedIsDropped_
 
+- **Local PROXY backends bind on IPv4 loopback by default.** Direct listeners and explicitly trusted remote proxy configurations retain network binds. _internal/server: TestLocalProxyBind_
 ## Logging (VISION §4)
 
 - **Concurrent writes stay whole and unforgeable**. _internal/event: TestConcurrentLogWritesStayWholeAndUnforgeable_
@@ -163,6 +164,7 @@ network, executing attacker input, or writing to the host disk.
 
 - **The portal binds loopback and serves the dashboard over plain HTTP with no application auth**: the root and every data route answer directly with no cookie and no login redirect, the served HTML reaches nothing off-host, and every script-referenced element id resolves. _internal/portal: TestNoAuthServesDashboardDirectly, TestServedHTMLReachesNothingOffHost, TestDashboardScriptElementIDsResolve_
 - **The SSE feed uses byte-offset ids, resumes from Last-Event-ID, skips history on a fresh connect, ignores an unusable id, and streams appended lines**. _internal/portal: TestEventsFeedIDIsByteOffset, TestEventsFeedResumesFromLastEventID, TestEventsFeedFreshConnectSkipsExisting, TestEventsFeedIgnoresUnusableLastEventID, TestEventsFeedStreamsAppendedLines_
+- **The tunnel rejects non-loopback hosts and cross-origin browser reads and writes** and marks local responses private to the origin and uncached. _internal/portal: TestTunnelBoundary_
 - **Feed events carry source context attached at read time (country and operator, visit count, returning flag, classifier verdict)**, on both the backfill query and streamed SSE frames, rendered in the live feed as country and history chips; the on-disk log line stays untouched. _internal/portal: TestFeedBackfillCarriesSourceContext, TestEventsFeedFramesCarrySourceContext_
 - **Analytics aggregate the overview (with a busy-sensor cap), honeytokens, the filtered log query, and the recordings list**. _internal/portal: TestOverviewAggregates, TestOverviewCapsBusySensor, TestHoneytokensAggregates, TestLogQueryFilters, TestRecordingsListsCastIDsOnly_
 - **The dashboard-polled analytics are served from an incremental projection over the log, not a per-request full-log parse**: each log line is folded exactly once (byte-offset tailing, like the SSE feed), incremental folds match a from-scratch fold byte for byte, a rotated log refolds from the start, a mid-write partial line folds only once complete, and the live-rail projection drops ended and stale sessions instead of holding every session id the log has seen. The drill-down endpoints (log query, per-IP, per-session) stream the file with bounded retention, and the per-IP verdict still reads the full history. _internal/portal: TestStoreIncrementalFoldMatchesFreshFold, TestStoreRefoldsAfterRotation, TestStoreFoldsPartialLineOnlyOnceComplete, TestLiveProjectionDropsEndedAndStale, TestLogQueryKeepsNewestUnderLimit_
@@ -183,6 +185,7 @@ network, executing attacker input, or writing to the host disk.
 
 - **Config is generated from the persona; the portal binds a fixed loopback port (`8888`)**. _internal/config: TestGenerateFromPersona, TestPortalPortIsFixedLoopback_
 - **Writing the default config refuses to overwrite an existing file**. _internal/config: TestWriteDefaultConfigRefusesOverwrite_
+- **First boot follows the configured profile and public listener ports**, retaining the saved persona on restart. _internal/config: TestProvisionedPersonaUsesPublicSurface_
 - **A listener can record the public port an attacker reaches, distinct from the port the process binds**, so behind an edge that fronts a loopback backend the console reports the real public port, falling back to the bound port when it is unset. _internal/portal: TestOverviewSurface_
 
 ## Build wiring

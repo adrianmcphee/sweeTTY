@@ -4,7 +4,7 @@ A multi-protocol honeypot in a single Go binary. SweeTTY listens on many ports a
 
 The design goal is simple: **every attacker interaction is logged, automated scanners are frustrated, and human operators are kept engaged long enough to reveal their tooling, payloads, and command-and-control infrastructure.**
 
-SweeTTY is built from scratch in Go and kept deliberately dependency-light. The protocol emulations, the fake shell (including the telnet/IAC layer), the virtual filesystem, and the management portal are implemented directly against the standard library, so the honeypot owns the exact bytes on the wire and the binary stays small and auditable. The only non-stdlib dependency is `golang.org/x/crypto` for the SSH server handshake. The authoritative dependency list is [`go.mod`](./go.mod).
+SweeTTY is built from scratch in Go and kept deliberately dependency-light. The protocol emulations, the fake shell (including the telnet/IAC layer), the virtual filesystem, and the management portal are implemented directly against the standard library, so the honeypot owns the exact bytes on the wire and the binary stays small and auditable. The two direct modules are `golang.org/x/crypto` for SSH and `golang.org/x/sys` for operating system calls. CI verifies the module cache and scans the Linux build with `govulncheck`. The authoritative dependency list is [`go.mod`](./go.mod).
 
 > ### 🚀 Want to deploy this?
 > This repo is the **product**. To stand up a real, hardened sensor (HAProxy edge, blue/green releases, firewall, network isolation, randomized management port, and step-by-step setup written for both humans and AI agents), use the companion repo:
@@ -84,6 +84,7 @@ An example of a generated config (yours will differ):
 
 ```json
 {
+  "profile": "web",
   "portal_port": 8888,
   "portal_bind": "127.0.0.1",
   "log_file": "sweetty.log",
@@ -99,8 +100,9 @@ A listener that fails to bind (port already in use, missing capability) is logge
 
 A few optional fields control the management plane and the network edge:
 
+- `profile` seeds the persona on first boot. The synthetic machine advertises the public ports and service styles in `listeners`. A restart preserves the saved identity.
 - `portal_bind` (default `127.0.0.1`): the host the portal binds. Loopback is required; a non-loopback value fails closed and does not start the unauthenticated dashboard. Reach it by tunnelling the management SSH.
-- `proxy_protocol` (default `false`): parse an HAProxy PROXY header at the front of each connection and log the attacker's real source IP. Enable it only when the honeypot ports sit behind an HAProxy edge configured with `send-proxy`; the two are a matched pair (see the instance template).
+- `proxy_protocol` (default `false`): parse an HAProxy PROXY header at the front of each connection and log the attacker's real source IP. Enable it only when the honeypot ports sit behind an HAProxy edge configured with `send-proxy`; the two are a matched pair (see the instance template). With this enabled, backends bind to `127.0.0.1` by default. Setting `proxy_trusted_cidrs` for remote proxies makes the bind public. Restrict backend access to those proxies at the firewall.
 - `record` (default true): per-session [asciinema](https://asciinema.org) cast recordings, on by default so watch and replay work out of the box. `record_dir` (default `recordings`) stores one `<session-id>.cast` per connection, capturing exactly the bytes the attacker saw; each cast is capped at 16 MiB and the directory is a ring: past `record_max_files` (default 65536) or `record_max_bytes` (default 4 GiB) the oldest finished casts are evicted, so recording never stops and the disk stays bounded. The portal can replay them inline. Set `record: false` to disable.
 - `persona_file` (default empty: `persona.json` beside the config): where the generated per-instance identity is persisted. The honeypot writes it on first run (atomically), so when the config directory is operator-owned and read-only (the hardened deployment), point this at a directory the honeypot user owns and can write.
 - `geoip_file` (default empty, disabled): an operator-supplied IPv4-to-country CSV (`start,end,CC` or `cidr,CC`), read only by the portal, so the dashboard tags each source with a country. The honeypot host has no egress, so this is a static offline database; the operator refreshes it out of band.
@@ -160,7 +162,7 @@ Both halves are operator-replaceable. The reveal art is the payoff: drop any num
 
 ## Management portal
 
-The portal binds **loopback** on a fixed port (`portal_port`, default `8888`), serves plain HTTP, and is never exposed to the network. It carries no application auth of its own: you reach it by forwarding the box's real management SSH to it, so SSH key authentication is the single front door. The management SSH does not advertise as the admin door either: the instance template puts it on a randomized, http-like port (8088 and friends) that blends in among web services and differs per instance, so a scan finds the honeypot's ports and what looks like one more web service, never an obvious way in.
+The portal binds **loopback** (default `127.0.0.1:8888`). Open `http://localhost:8888` through the management SSH tunnel. The server rejects unexpected Host headers and cross-origin browser requests. There is no separate dashboard login. Treat both ends of the tunnel as privileged and keep captured passwords, commands and recordings private. Other local processes with access to the port can read the dashboard.
 
 Through the tunnel you get:
 

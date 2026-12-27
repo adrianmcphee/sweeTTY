@@ -246,10 +246,7 @@ func buildProtocol(lc config.Listener, p *persona.Persona, base *vfs.FS) server.
 
 func run(configPath string) {
 	// Drop the syscalls the honeypot never needs but a memory-corruption RCE would
-	// (exec, ptrace, module load), as the first thing the process does. On a kernel
-	// that cannot install the filter, log and continue rather than leave the sensor
-	// deaf: under systemd the SystemCallFilter sandbox still applies, and a honeypot
-	// that refuses to start protects nothing.
+	// (exec, ptrace, module load). Fail closed if Linux rejects the filter.
 	if err := lockdownSyscalls(); err != nil {
 		fatal("seccomp lockdown", err)
 	}
@@ -264,8 +261,7 @@ func run(configPath string) {
 	}
 	defer lg.Close()
 
-	personaPath := cfg.PersonaPath(configPath)
-	p, err := persona.LoadOrCreate(personaPath)
+	p, err := cfg.LoadPersona(configPath)
 	if err != nil {
 		fatal("persona", err)
 	}
@@ -328,8 +324,8 @@ func run(configPath string) {
 		// dashboard and the console reverse proxy to anyone who can reach the port;
 		// make the misconfiguration impossible to miss in both the log and on the
 		// console.
-		lg.System("WARNING: portal_bind=%q is not loopback; the dashboard and console proxy are exposed on the network with no authentication. Bind 127.0.0.1 and reach it over the SSH tunnel.", cfg.PortalBind)
-		fmt.Fprintf(os.Stderr, "WARNING: portal exposed on the network (portal_bind=%q)\n", cfg.PortalBind)
+		lg.System("portal disabled: portal_bind=%q must be loopback", cfg.PortalBind)
+		fmt.Fprintf(os.Stderr, "portal disabled: portal_bind=%q must be loopback\n", cfg.PortalBind)
 	} else {
 		pt := portal.New(cfg, lg)
 		pt.SetVersion(version)
@@ -343,7 +339,6 @@ func run(configPath string) {
 			}
 		}()
 	}
-	fmt.Printf("portal listening :%d\n", cfg.PortalPort)
 
 	// Run until a termination signal, then shut down cleanly: stop accepting new
 	// connections and flush the log (via the deferred lg.Close), so SIGTERM from

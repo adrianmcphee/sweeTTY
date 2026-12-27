@@ -684,6 +684,12 @@ func makeApplianceHostname(role string) string {
 // silently regenerated identity would hand a reconnecting attacker a changed SSH
 // host key (a loud client warning) and break cross-session log correlation.
 func LoadOrCreate(path string) (*Persona, error) {
+	return LoadOrCreateFor(path, "", nil)
+}
+
+// LoadOrCreateFor seeds a new identity from the provisioned surface. Existing
+// identities survive upgrades even when the configured listener list changes.
+func LoadOrCreateFor(path, profile string, services []ServiceSpec) (*Persona, error) {
 	data, err := os.ReadFile(path)
 	switch {
 	case err == nil && len(strings.TrimSpace(string(data))) > 0:
@@ -698,7 +704,13 @@ func LoadOrCreate(path string) (*Persona, error) {
 	// Genuinely first run (the file is absent or empty): generate and persist it
 	// atomically, so an interrupted write can never leave a half-file that the
 	// refuse-to-clobber path above would then reject on the next start.
-	p := Generate()
+	if _, ok := profileByName(profile); !ok && profile != "" && profile != "random" && profile != "full" {
+		return nil, fmt.Errorf("unknown persona profile %q", profile)
+	}
+	p := GenerateProfile(profile)
+	if len(services) > 0 {
+		p.Services = services
+	}
 	out, err := json.MarshalIndent(p, "", "  ")
 	if err != nil {
 		return nil, err

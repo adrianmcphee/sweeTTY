@@ -221,7 +221,13 @@ func (srv *Server) peerTrusted(conn net.Conn) bool {
 // Listen binds the port and starts accepting. It returns immediately; a bind
 // failure is returned to the caller so the remaining ports can still start.
 func (srv *Server) Listen() error {
-	ln, err := net.Listen("tcp", fmt.Sprintf(":%d", srv.port))
+	// The default PROXY peer is a same-host HAProxy. Only an explicit
+	// remote proxy network calls for an externally reachable backend.
+	host := ""
+	if srv.ProxyProtocol && len(srv.trustedProxyNets) == 0 {
+		host = "127.0.0.1"
+	}
+	ln, err := net.Listen("tcp", fmt.Sprintf("%s:%d", host, srv.port))
 	if err != nil {
 		return err
 	}
