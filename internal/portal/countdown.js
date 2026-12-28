@@ -24,7 +24,7 @@ function loadCountdown(){
       if(!d.picks.length){
         var empty=el('div','chartempty');
         empty.append(el('strong',null,'Nothing on tape for this selection.'),
-          el('p',null,'Finished sessions with a command, payload attempt or JT reveal appear here.'),
+          el('p',null,'Finished sessions with a command, payload attempt, fan club activity or JT reveal appear here.'),
           el('button','fbtn','Preview Justin’s cards'));
         empty.lastChild.onclick=function(){previewCard(0);};
         chartList.appendChild(empty);
@@ -35,7 +35,12 @@ function loadCountdown(){
 }
 function pickTitle(p){
   var action=p.cues[p.highlight].label;
+  if(action==='Fan club post')return 'Someone signed Justin’s message board.';
+  if(action==='Fan club vote')return 'Someone voted for Justin’s best look.';
   if(action==='JT reveal'){
+    if(p.reveal==='Fortune')return prizeLine('web-club:fortune');
+    if(p.reveal==='Exclusive')return prizeLine('web-club:photo');
+    if(p.reveal==='Ollama'||p.reveal==='Elasticsearch')return prizeLine('web-api:'+p.reveal.toLowerCase());
     var card=Array.from(byToken.values()).find(function(c){return c.name===p.reveal;});
     if(card)return card.face.querySelector('p').textContent+' '+card.answer;
     if(p.reveal==='Vault')return 'They wanted root. Justin only shares the tips.';

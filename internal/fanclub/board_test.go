@@ -1,0 +1,153 @@
+package fanclub
+
+import (
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+func submit(body string) Request {
+	return Request{IP: "192.0.2.1", Method: "POST", Target: "/forum/", ContentType: "application/x-www-form-urlencoded; charset=UTF-8", Body: body}
+}
+
+func TestPrivateThreadAndRewards(t *testing.T) {
+	var b Board
+	q := submit("name=Tape98&text=" + url.QueryEscape("<b>hi</b>\r\n\u202ehello") + "&room=Magazines+%26+posters&title=Double+prints")
+	res := b.Handle(q)
+	c, err := http.ParseSetCookie(res.Cookie)
+	if err != nil || !c.HttpOnly || c.Path != "/forum/" || c.SameSite != http.SameSiteStrictMode || res.Location != "/forum/?topic=post1#latest" || res.Action == nil || res.Action.Kind != "Topic" || strings.ContainsAny(res.Action.Text, "\r\n\u202e") {
+		t.Fatalf("%+v %v", res, err)
+	}
+	q.Cookie = c.Name + "=" + c.Value
+	get := Request{Method: "GET", Target: "/forum/?topic=post1", Cookie: q.Cookie, IP: q.IP}
+	page := b.Handle(get)
+	if page.Code != 200 || strings.Contains(page.Body, "<b>hi") || !strings.Contains(page.Body, "&lt;b&gt;hi") || !strings.Contains(page.Body, "?pass") {
+		t.Fatal("missing or unsafe private post")
+	}
+	for _, other := range []Request{{Method: "GET", Target: get.Target, IP: q.IP}, {Method: "GET", Target: get.Target, Cookie: q.Cookie, IP: "192.0.2.2"}, {Method: "GET", Target: get.Target, Cookie: q.Cookie, IP: q.IP, Preview: true}} {
+		if b.Handle(other).Code != 404 {
+			t.Fatal("post crossed an isolation boundary")
+		}
+	}
+	get.Target = "/forum/?photo=exclusive"
+	if b.Handle(get).Code != 404 {
+		t.Fatal("early photo")
+	}
+	q.Body = "name=Tape98&text=READY&topic=post1"
+	for i := 1; i < maxPosts; i++ {
+		res = b.Handle(q)
+		if res.Action == nil || res.Action.Kind != "Reply" || res.Action.Title != "Double prints" {
+			t.Fatalf("reply %d: %+v", i, res)
+		}
+	}
+	if b.Handle(q).Code != 429 || b.Handle(get).Type != "image/jpeg" {
+		t.Fatal("post cap or photo")
+	}
+	get.Target = "/forum/?exclusive"
+	if b.Handle(get).Reveal != "photo" {
+		t.Fatal("missing reward")
+	}
+	b.readers[c.Value].Expires = time.Now().Add(-1)
+	if b.Handle(get).Reveal != "" || len(b.readers) > 0 {
+		t.Fatal("expired state")
+	}
+}
+
+func TestBoardLimitsAndVotes(t *testing.T) {
+	var b Board
+	for _, body := range []string{"vote=No", "vote=Blue+shades&name=Anne", "vote=Blue+shades&vote=Blue+shades", "bad=%ff", "name=alex&text=Hello&topic=unknown", "name=lindsJT&text=a&topic=trade", "name=alex&text=" + strings.Repeat("x", 481) + "&topic=trade", strings.Repeat("x", 4097)} {
+		if r := b.Handle(submit(body)); r.Code < 400 || r.Action != nil || r.Cookie != "" {
+			t.Fatalf("accepted invalid form: %+v", r)
+		}
+	}
+	q := submit("vote=Blue+shades")
+	q.Site = "cross-site"
+	if b.Handle(q).Code != 403 {
+		t.Fatal("cross site")
+	}
+	q.Site = "same-origin"
+	q.Preview = true
+	if b.Handle(q).Code != 405 {
+		t.Fatal("preview accepted vote")
+	}
+	q.Preview = false
+	q.ContentType = "text/plain"
+	if b.Handle(q).Code != 415 || len(b.readers) > 0 {
+		t.Fatal("allocated state for invalid requests")
+	}
+	q.ContentType = "application/x-www-form-urlencoded"
+	first := b.Handle(q)
+	if first.Action == nil || first.Action.Kind != "Vote" {
+		t.Fatal("vote ignored")
+	}
+	q.Cookie, _, _ = strings.Cut(first.Cookie, ";")
+	var wg sync.WaitGroup
+	for range 24 {
+		wg.Go(func() {
+			if b.Handle(q).Code != 409 {
+				t.Error("accepted a repeat vote")
+			}
+		})
+	}
+	wg.Wait()
+	if b.votes[0] != 1 {
+		t.Fatal("incorrect tally")
+	}
+	q.Cookie = ""
+	for range maxReaders + 10 {
+		b.Handle(q)
+	}
+	if len(b.readers) != maxReaders {
+		t.Fatal("reader cap")
+	}
+}
+
+func TestMagazineArchive(t *testing.T) {
+	if len(members) != 32 {
+		t.Fatal("member directory")
+	}
+	seen := map[string]bool{}
+	for _, a := range archive {
+		if seen[a.ID] || len(a.Messages) < 2 {
+			t.Fatal(a.ID)
+		}
+		seen[a.ID] = true
+	}
+	var b Board
+	for id, claim := range map[string]string{"superteen": "15 by 21", "j14": "fingertip fortune teller", "trade": "pages 60 and 61", "starlake": "July 11"} {
+		body := b.Handle(Request{Method: "GET", Target: "/forum/?topic=" + id}).Body
+		if !strings.Contains(body, claim) {
+			t.Error(id)
+		}
+	}
+	q := submit("name=Tape98&text=I+got+Justin&topic=j14")
+	reply := b.Handle(q)
+	cookie, err := http.ParseSetCookie(reply.Cookie)
+	if err != nil {
+		t.Fatal(err)
+	}
+	get := Request{Method: "GET", Target: "/forum/?topic=j14", Cookie: cookie.Name + "=" + cookie.Value, IP: q.IP}
+	if strings.Contains(b.Handle(get).Body, "glued it shut") {
+		t.Fatal("instant answer")
+	}
+	b.readers[cookie.Value].Posts[0].Posted = time.Now().Add(-time.Minute)
+	if p := b.Handle(get); p.Action != nil || strings.Count(p.Body, "glued it shut") != 1 {
+		t.Fatal("missing delayed member reply")
+	}
+	for _, color := range []string{"Pink", "Blue", "Red", "Green"} {
+		for _, n := range "12345678" {
+			get.Target = "/forum/?game=" + color + "&flap=" + string(n)
+			r := b.Handle(get)
+			if strings.Contains("1256", string(n)) == (color == "Blue" || color == "Pink") {
+				if r.Code != 200 || r.Reveal != "fortune" || !strings.Contains(r.Body, "Justin Timberlake!") || strings.Contains(r.Body, "<del>JC") != (n == '8') {
+					t.Fatal(get.Target)
+				}
+			} else if r.Code != 404 {
+				t.Fatal("impossible choice")
+			}
+		}
+	}
+}

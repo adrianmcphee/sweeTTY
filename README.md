@@ -72,7 +72,7 @@ sweetty init            Write a per-instance config.json (randomized service pro
 sweetty version         Print the version, commit, and build date
 ```
 
-A `-config <path>` flag selects an alternate config file (default `config.json`); `-profile <name>` picks the service profile for `init` (`web`, `edge`, `infra`, `legacy`, `ftp`, `full`, or `random`).
+A `-config <path>` flag selects an alternate config file (default `config.json`); `-profile <name>` picks the service profile for `init` (`web`, `edge`, `infra`, `legacy`, `ftp`, `lab`, `full`, or `random`).
 
 ---
 
@@ -122,6 +122,8 @@ Reading this source reveals the method, while a deployed instance's identity sta
 
 ---
 
+The explicit `lab` profile runs fake SSH on 22, WordPress on 80, Elasticsearch on 9200 and Ollama on 11434. The last two return fixed HTTP samples. They never run a model, evaluate a query, store an index or contact another host. Both `random` and `full` leave the two extra ports closed.
+
 ## Virtual filesystem
 
 The interactive shell is backed by a real virtual filesystem, not a lookup table of canned outputs. One tree serves the telnet and SSH shells identically (the shell is the same code behind both ports), so what an attacker sees never depends on how they got in. The fake root is authored as ordinary files under `fakeroot/` and embedded into the binary at build time, so the deployed binary is fully self-contained, with nothing on disk for an attacker to notice or tamper with.
@@ -148,6 +150,7 @@ Every event is one JSON object on its own line in `log_file`. A compact human su
 | `DOWNLOAD_ATTEMPT` | `wget`/`curl`/interpreter pull of a remote payload |
 | `EXEC_ATTEMPT` | Piped-to-shell or remote-code execution attempt |
 | `HTTP_REQUEST` / `HTTP_POST` | HTTP request line, headers, and body |
+| `BOARD_POST` | Accepted fan club topic, reply or poll vote with structured fields |
 | `HONEYTOKEN` | A planted bait was triggered (the fake vault, or an image viewer on a bait file) |
 
 Filter and follow with `jq`, or use the portal's per-IP drill-down to read a single attacker's full transcript.
@@ -166,6 +169,12 @@ The shell history on the first host points to a recovery-codes photo. Opening th
 
 Across HTTP profiles, `/.env` hints at a backup. Justin Timberlake’s backstage backup answers “Who’s got root?” with a portrait and “It’s gonna be MAAIIII.” “View highlights” leads to the database, a ZIP and a request for remote control. Each is a different photo card. curl and Wget get a short text edition unless they ask for HTML. All links stay on the decoy. Each backup GET counts as a reveal. The breadcrumb, HEAD requests and normal health checks stay quiet. On the WordPress skin, the third login attempt opens the fake admin area. The first and third admin page views each earn their own reveal, once per tier per tracked source.
 
+### Just Justin
+
+The WordPress homepage and the standard web listeners’ `robots.txt` point to `/forum/`. The board is set on November 20, 1999. Its [32 fictional members](internal/fanclub/README.md) compare concert photos, swap old magazine posters and share Meg’s homemade fortune teller in the J-14 thread. The first message earns a printable fan pass. The third unlocks Lindsey’s exclusive photo.
+
+Only the original browser cookie and source IP together can see a visitor’s additions on that listener. One reader can post 16 messages and cast one vote. Access expires after an hour, on eviction at 512 readers or on restart. Readers share only poll totals. The poll is for fun, and clearing cookies can change the tally. The private operator log and recordings can retain submitted content beyond that hour. Treat both as sensitive. The board is plain HTTP and offers no confidentiality on the wire.
+
 ## Management portal
 
 The portal binds **loopback** (default `127.0.0.1:8888`). Open `http://localhost:8888` through the management SSH tunnel. The server rejects unexpected Host headers and cross-origin browser requests. There is no separate dashboard login. Treat both ends of the tunnel as privileged and keep captured passwords, commands and recordings private. Other local processes with access to the port can read the dashboard.
@@ -173,7 +182,9 @@ The portal binds **loopback** (default `127.0.0.1:8888`). Open `http://localhost
 Through the tunnel you get:
 
 - A **live feed** of events streamed over Server-Sent Events, colour-coded by type, with stat cards for sessions, unique sources, download attempts, and bait tripped. **Highlights** selects accepted logins, shell commands, web posts, payloads and reveals. Use **Follow** on a row to isolate an address across ports. **Pause** freezes the visible feed and mutes notifications while collection continues. Search covers the recent buffer of up to 2,000 events. The feed shows the newest 300 matches.
-- **Justin’s Top 10** ranks completed sessions for today or yesterday by UTC end time. Each chart gives an IP one slot. Sessions with more distinct actions rank higher, then those with a JT reveal, more commands (up to nine), and a later finish. The JT, commands and payload charts rank independently. Scans and logins alone do not qualify. Up to four labels describe known command verbs without showing arguments. Select an IP for its history. **Refresh** updates the order.
+- **Fan club** shows totals, the latest 48 visitor actions, search, source history and replay. **Preview 1999 board** opens a read-only copy with no visitor data or telemetry. Fictional replies never count as posts.
+- **Recon** groups requests by likely web product. Ordinary requests can match. The counts do not establish an exploit or compromise.
+- **Justin’s Top 10** ranks completed sessions for today or yesterday by UTC end time. Each chart gives an IP one slot. Sessions with more distinct actions rank higher, then a fan club message, a JT reveal, more commands (up to nine), and a later finish. The JT, commands and payload charts rank independently. Scans and logins alone do not qualify. Up to four labels describe known command verbs without showing arguments. Select an IP for its history. **Refresh** updates the order.
 - **Play highlight** starts just before the first JT reveal, dropper, execution attempt, download attempt or command, in that priority order. Select an action to jump to it. **Next pick** skips sessions without a recording. The chart uses the current log. A session needs a recorded start and end to qualify. The live tracker retains up to 4,096 open sessions.
 - **History** groups recent actions by session. Captured credential passwords are hidden until requested. Commands and session replays can still contain secrets. Dragging the timeline pauses playback. The arrow keys step one second when the timeline has focus. Seeking shows a bounded window of preceding output. Restart for the full recording. Playback shortens long idle gaps.
 - **Sources** filters the busiest 300 IPs among the first 4,096 tracked in the log. A plus sign marks a lower bound for unique IPs. The daily count has its own limit. Service hit counts include later addresses.

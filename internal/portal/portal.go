@@ -193,6 +193,8 @@ func (p *Portal) engine() http.Handler {
 	mux.HandleFunc("GET /dashboard", p.dashboardPage)
 	mux.HandleFunc("GET /dashboard/events", p.events)
 	mux.HandleFunc("GET /dashboard/log", p.logQuery)
+	mux.HandleFunc("GET /dashboard/fanclub", p.clubActivity)
+	mux.HandleFunc("GET /dashboard/fanclub/preview", previewClub)
 	mux.HandleFunc("GET /dashboard/honeytokens", p.honeytokens)
 	mux.HandleFunc("GET /dashboard/countdown", p.countdown)
 	mux.HandleFunc("GET /dashboard/payloads", p.payloads)

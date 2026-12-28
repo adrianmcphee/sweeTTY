@@ -18,11 +18,13 @@ const (
 	downloadCue
 	execCue
 	dropperCue
+	voteCue
+	boardCue
 	justinCue
 	cueCount
 )
 
-var cueNames = [cueCount]string{"Command", "Download attempt", "Execution attempt", "Dropper", "JT reveal"}
+var cueNames = [cueCount]string{"Command", "Download attempt", "Execution attempt", "Dropper", "Fan club vote", "Fan club post", "JT reveal"}
 
 // Map a few exact command verbs to fixed labels. Never retain a substring
 // of the original line, which can include passwords or a long payload.
@@ -72,6 +74,18 @@ func (m *moments) observe(e event.Entry, ms int64) {
 		kind = execCue
 	case "DROPPER":
 		kind = dropperCue
+	case "BOARD_POST":
+		if e.Board == nil {
+			return
+		}
+		switch e.Board.Kind {
+		case "Vote":
+			kind = voteCue
+		case "Topic", "Reply":
+			kind = boardCue
+		default:
+			return
+		}
 	case "HONEYTOKEN":
 		kind = justinCue
 	default:
@@ -89,6 +103,14 @@ func (m *moments) observe(e event.Entry, ms int64) {
 			m.reveal = "Vault"
 		case strings.HasPrefix(e.Note, "jt-reveal:wp-admin"):
 			m.reveal = "WordPress"
+		case e.Note == "web-club:fortune":
+			m.reveal = "Fortune"
+		case e.Note == "web-club:photo":
+			m.reveal = "Exclusive"
+		case e.Note == "web-api:ollama":
+			m.reveal = "Ollama"
+		case e.Note == "web-api:elasticsearch":
+			m.reveal = "Elasticsearch"
 		case strings.HasPrefix(e.Note, "web-backup:"):
 			if card := loot.Lookup(strings.TrimPrefix(e.Note, "web-backup:")); card != nil {
 				m.reveal = card.Name
@@ -175,7 +197,7 @@ func (c *countdown) finish(a *liveAgg, e event.Entry) {
 		p.Duration = e.DurationMs
 	}
 	// Variety wins, then command depth (capped), then recency. A reveal
-	// wins a tie with another single action, even for a chatty client.
+	// beats a single command. A signed post also edges out a reveal.
 	p.score = min(a.cmds, 9)
 	var highlight cue
 	for kind, ms := range a.cuts.first {
@@ -188,6 +210,9 @@ func (c *countdown) finish(a *liveAgg, e event.Entry) {
 	}
 	if a.cuts.first[justinCue] > 0 {
 		p.score += 10
+	}
+	if a.cuts.first[boardCue] > 0 {
+		p.score += 11
 	}
 	slices.SortStableFunc(p.Cues, func(x, y cue) int { return cmp.Compare(x.At, y.At) })
 	p.Highlight = slices.Index(p.Cues, highlight)

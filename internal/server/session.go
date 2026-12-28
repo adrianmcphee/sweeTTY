@@ -88,6 +88,9 @@ func (s *Session) handle() {
 	s.protocol.Handle(s)
 }
 
+// ListenerPort identifies a listener without trusting the Host header.
+func (s *Session) ListenerPort() int { return s.port }
+
 // Conn returns the raw connection, for protocols (like telnet) that need to
 // install their own byte-level input handling.
 func (s *Session) Conn() net.Conn { return s.conn }
@@ -615,6 +618,13 @@ func (s *Session) LogHTTPRequest(method, request, path string, headers map[strin
 	e.Path = path
 	e.Headers = headers
 	e.UserAgent = headers["user-agent"]
+	s.logger.Log(e)
+}
+
+func (s *Session) LogBoard(a *event.BoardAction) {
+	e := s.ev("BOARD_POST")
+	e.Board = a
+	e.Message = "Justin Online · " + a.Kind
 	s.logger.Log(e)
 }
 

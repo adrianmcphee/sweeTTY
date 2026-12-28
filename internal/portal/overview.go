@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"maps"
 	"net/http"
 	"runtime"
 	"runtime/debug"
@@ -128,7 +129,9 @@ func (p *Portal) overviewSnapshot() map[string]any {
 	}
 
 	return map[string]any{
+		"web_hints": maps.Clone(o.webHints),
 		"totals": map[string]any{
+			"club":           p.store.club.total(),
 			"events":         o.events,
 			"sources":        len(o.order),
 			"sources_capped": o.sourcesCapped,

@@ -45,7 +45,7 @@ var (
 
 func main() {
 	configPath := flag.String("config", "config.json", "path to config file")
-	profileFlag := flag.String("profile", "", "service profile for init (web|edge|infra|legacy|ftp|full|random)")
+	profileFlag := flag.String("profile", "", "service profile for init (web|edge|infra|legacy|ftp|lab|full|random)")
 	hapSocket := flag.String("haproxy-socket", "/run/haproxy/admin.sock", "HAProxy admin socket (hapwatch)")
 	hapTable := flag.String("haproxy-table", "st_src", "HAProxy stick-table name (hapwatch)")
 	floodThreshold := flag.Int("flood-threshold", 200, "new-connection rate that counts as a flood (hapwatch)")

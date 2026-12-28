@@ -1,0 +1,102 @@
+package portal
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+
+	"sweetty/internal/event"
+	"sweetty/internal/fanclub"
+)
+
+const clubLimit = 48
+
+type clubPost struct {
+	event.BoardAction
+	IP       string `json:"ip"`
+	Session  string `json:"session"`
+	Time     string `json:"time"`
+	Recorded bool   `json:"recorded"`
+}
+type clubProj struct {
+	Topics  int        `json:"topics"`
+	Replies int        `json:"replies"`
+	Votes   int        `json:"votes"`
+	Recent  []clubPost `json:"recent"`
+}
+
+func (c *clubProj) total() int { return c.Topics + c.Replies + c.Votes }
+
+func (c *clubProj) fold(e event.Entry) {
+	if e.Event != "BOARD_POST" || e.Board == nil {
+		return
+	}
+	switch e.Board.Kind {
+	case "Topic":
+		c.Topics++
+	case "Reply":
+		c.Replies++
+	case "Vote":
+		c.Votes++
+	default:
+		return
+	}
+	if len(c.Recent) == clubLimit {
+		c.Recent = slices.Delete(c.Recent, 0, 1)
+	}
+	c.Recent = append(c.Recent, clubPost{BoardAction: *e.Board, IP: srcOf(e), Session: e.Session, Time: e.Time})
+}
+
+func (p *Portal) clubActivity(w http.ResponseWriter, _ *http.Request) {
+	p.store.mu.Lock()
+	p.syncStoreLocked()
+	out := p.store.club
+	out.Recent = slices.Clone(out.Recent)
+	p.store.mu.Unlock()
+
+	slices.Reverse(out.Recent)
+	ids := make([]string, 0, len(out.Recent))
+	for _, a := range out.Recent {
+		ids = append(ids, a.Session)
+	}
+	recorded := p.recordedOf(ids)
+	for i, a := range out.Recent {
+		out.Recent[i].Recorded = slices.Contains(recorded, a.Session)
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// Use a separate, empty board. The preview has no access to the listener,
+// its cookies or the operator's captured submissions.
+func previewClub(w http.ResponseWriter, r *http.Request) {
+	var b fanclub.Board
+	resp := b.Handle(fanclub.Request{Method: r.Method, Target: r.URL.RequestURI(), Preview: true})
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	writeData(w, resp.Code, resp.Type, []byte(resp.Body))
+}
+
+// webHint counts ordinary product clues too. Never infer a vulnerability
+// from a request, or turn a supplied path into a new counter key.
+func webHint(e event.Entry) string {
+	path, _, _ := strings.Cut(e.Path, "?")
+	path = strings.ToLower(path)
+	switch {
+	case strings.HasPrefix(path, "/_layouts/"), strings.HasPrefix(path, "/_vti_bin/"):
+		return "SharePoint"
+	case strings.HasSuffix(path, ".aspx"), strings.HasSuffix(path, ".ashx"):
+		return "ASP.NET"
+	case strings.HasPrefix(path, "/rest/api/2/serverinfo"), strings.HasPrefix(path, "/secure/dashboard.jspa"), strings.HasPrefix(path, "/jira/"):
+		return "Jira"
+	case strings.HasPrefix(path, "/core/install.php"), strings.HasPrefix(path, "/sites/default/"):
+		return "Drupal"
+	case strings.HasPrefix(path, "/_next/"), e.Headers["rsc"] == "1", e.Headers["next-action"] != "":
+		return "React / Next.js"
+	case strings.HasPrefix(path, "/wp-"), path == "/xmlrpc.php":
+		return "WordPress"
+	case path == "/api/tags", path == "/api/generate", path == "/api/chat":
+		return "Ollama"
+	case strings.HasPrefix(path, "/_cluster/"), strings.HasPrefix(path, "/_cat/"), path == "/_search", path == "/fanclub-1999/_search":
+		return "Elasticsearch"
+	}
+	return ""
+}

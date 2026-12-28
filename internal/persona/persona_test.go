@@ -295,3 +295,15 @@ func TestOpenSSHVersionCarriesMatchingUbuntuRelease(t *testing.T) {
 		}
 	}
 }
+
+func TestLabProfileOptIn(t *testing.T) {
+	p := GenerateProfile("lab")
+	if p.Profile != "lab" || len(p.Services) != 4 || p.Services[2] != (ServiceSpec{"http", 9200, "elasticsearch"}) || p.Services[3] != (ServiceSpec{"http", 11434, "ollama"}) {
+		t.Fatal(p.Services)
+	}
+	for _, pd := range profiles {
+		if pd.name == "lab" {
+			t.Fatal("lab must stay opt-in")
+		}
+	}
+}

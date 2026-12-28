@@ -15,12 +15,23 @@ import (
 	"sweetty/internal/util"
 )
 
+// BoardAction is one accepted interaction with the fan club. Only the
+// operator can read contributions across browser sessions.
+type BoardAction struct {
+	Kind  string `json:"kind"`
+	Room  string `json:"room,omitempty"`
+	Title string `json:"title,omitempty"`
+	Name  string `json:"name,omitempty"`
+	Text  string `json:"text,omitempty"`
+}
+
 // Entry is the structured shape of every event. All fields are optional via
 // omitempty except time/event/ip/port, so each event carries only what is
 // relevant. The struct is the single source of truth for the log schema; keeping
 // it typed (rather than a free-form map) means an event can never silently lose a
 // field.
 type Entry struct {
+	Board      *BoardAction      `json:"board,omitempty"`
 	Time       string            `json:"time"`     // RFC3339 UTC
 	EpochMs    int64             `json:"epoch_ms"` // milliseconds since epoch
 	Event      string            `json:"event"`

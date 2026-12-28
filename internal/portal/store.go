@@ -41,6 +41,7 @@ type store struct {
 	ov   overviewProj
 	ht   honeytokenProj
 	pay  payloadProj
+	club clubProj
 	live liveProj
 }
 
@@ -128,6 +129,7 @@ func (st *store) fold(line []byte, p *Portal) {
 	st.ov.fold(e, p)
 	st.ht.fold(e, p)
 	st.pay.fold(e, p)
+	st.club.fold(e)
 	st.live.fold(e)
 }
 
@@ -137,6 +139,7 @@ func (st *store) reset() {
 	st.ov = overviewProj{}
 	st.ht = honeytokenProj{}
 	st.pay = payloadProj{}
+	st.club = clubProj{}
 	st.live = liveProj{}
 }
 
@@ -165,6 +168,7 @@ type overviewProj struct {
 	visitLast     map[string]int64
 	visitCnt      map[string]int
 
+	webHints  map[string]int
 	portStats map[int]*portStat
 	uaStats   map[string]*agentStat
 	uaSrcSeen map[string]map[string]bool
@@ -179,6 +183,7 @@ func (o *overviewProj) init() {
 		return
 	}
 	o.bySrc = map[string]*overviewSource{}
+	o.webHints = map[string]int{}
 	o.sessSeen = map[string]map[string]bool{}
 	o.protoSeen = map[string]map[string]bool{}
 	o.portSeen = map[string]map[int]bool{}
@@ -314,6 +319,11 @@ func (o *overviewProj) fold(e event.Entry, p *Portal) {
 
 // Keep service counters independent of the source detail limit.
 func (o *overviewProj) observeService(e event.Entry, src string) {
+	if e.Event == "HTTP_REQUEST" {
+		if k := webHint(e); k != "" {
+			o.webHints[k]++
+		}
+	}
 	if e.Port > 0 {
 		ps := o.portStats[e.Port]
 		if ps == nil {

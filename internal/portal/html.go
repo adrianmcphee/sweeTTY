@@ -18,6 +18,12 @@ var countdownCSS string
 //go:embed countdown.js
 var countdownJS string
 
+//go:embed club.css
+var clubCSS string
+
+//go:embed club.js
+var clubJS string
+
 //go:embed playback.js
 var playbackJS string
 
@@ -388,7 +394,7 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 .tline .tm{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#splash,#jtflash.on,#confetti.on{display:none}}
-` + loot.CardCSS + albumCSS + countdownCSS + `
+` + loot.CardCSS + albumCSS + countdownCSS + clubCSS + `
 </style></head>
 <body>
 <div id="app">
@@ -402,6 +408,7 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <button class="navitem" data-view="sources" aria-label="Sources" title="Sources"><span data-icon="sources"></span><span class="grow">Sources</span><span class="navbadge" id="nav_src">0</span></button>
 <button class="navitem" data-view="recon" aria-label="Recon" title="Recon"><span data-icon="scan"></span><span class="grow">Recon</span></button>
 <button class="navitem" data-view="payloads" aria-label="Payload pulls" title="Payload pulls"><span data-icon="downloads"></span><span class="grow">Payload pulls</span><span class="navbadge" id="nav_pl">0</span></button>
+<button class="navitem" data-view="club" aria-label="Fan club" title="Fan club"><span data-icon="club"></span><span class="grow">Fan club</span><span class="navbadge" id="nav_club">0</span></button>
 <button class="navitem" data-view="honeytokens" aria-label="JT Reveals" title="JT Reveals"><span data-icon="bait"></span><span class="grow">JT Reveals</span><span class="navbadge" id="nav_ht">0</span></button>
 <div class="navsec" id="consoles_sec" style="display:none">Consoles</div>
 <div id="consoles"></div>
@@ -502,6 +509,12 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 </div>
 </section>
 
+<section class="view" id="view_club">
+<div class="panel">
+<div class="clubhead"><img src="/dashboard/jt-cards/jt3.jpg" alt=""><div><h2>Just Justin</h2><span id="club_totals">Checking the board…</span></div>
+<a class="fbtn" id="club_preview" href="/dashboard/fanclub/preview" target="_blank" rel="noopener noreferrer">Preview 1999 board ↗</a></div>
+<input class="fsearch" type="search" id="club_search" aria-label="Filter fan club activity" placeholder="Search the latest 48 by name, message or IP">
+<div id="club_feed"></div></div></section>
 <section class="view" id="view_honeytokens">
 <div class="panel">
 <div class="jthero"><img src="/dashboard/jt-prize.jpg" alt="Justin Timberlake with frosted curls">
@@ -523,7 +536,7 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 </section>
 
 <section class="view" id="view_recon">
-<div id="sensor_build"></div>
+<div id="sensor_build"></div><div id="web_hints"></div>
 <div class="cards">
 <div class="card statcard"><div class="top"><span class="ico t-red" data-icon="scan"></span><span class="lbl">Port scans</span></div><div class="num" id="r_scans">0</div></div>
 <div class="card statcard"><div class="top"><span class="ico t-blue" data-icon="ips"></span><span class="lbl">Countries</span></div><div class="num" id="r_countries">0</div></div>
@@ -575,6 +588,7 @@ bait:'<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx=
 sessions:'<path d="M4.9 19.1a10 10 0 0 1 0-14.2"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.4"/><path d="M19.1 4.9a10 10 0 0 1 0 14.2"/>',
 ips:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>',
 downloads:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+club:'<path d="M21 13a4 4 0 0 1-4 4H9l-6 4V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4zM8 8h8M8 12h5"/>',
 console:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3"/><line x1="13" y1="15" x2="17" y2="15"/>',
 logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
 close:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -615,6 +629,7 @@ return port;
 function svcOf(e){if(!e.protocol&&!e.port)return '';return (e.protocol||'?')+(e.port?':'+publicPort(e.port):'');}
 function hms(t){return t?String(t).slice(11,19):'';}
 function summary(e){
+if(e.event==='BOARD_POST')return e.board&&e.board.kind==='Vote'?'Voted in the fan poll':'Posted on the Just Justin board';
 if(e.event==='HONEYTOKEN')return prizeLine(e.note||'')+'  ·  '+baitName(e.note||'');
 if(e.event==='CREDENTIAL')return (e.username||'user')+'  ·  '+(e.note||'login attempt');
 if(e.event==='SESSION_END')return quantity((e.cmd_count||0),'command')+'  ·  '+((e.duration_ms||0)/1000).toFixed(1)+'s';
@@ -747,6 +762,7 @@ bumpUnseen();
 // so refresh promptly on it too, keeping the cards in step with the confetti/flash
 // instead of lagging up to the poll interval. High-volume events stay on the timer.
 if(curView==='sources'||curView==='recon'||NOTABLE[e.event])scheduleOverview();
+if(curView==='club'&&e.event==='BOARD_POST'&&!clubTimer)clubTimer=setTimeout(function(){clubTimer=0;loadClub();},700);
 if(curView==='honeytokens'&&e.event==='HONEYTOKEN'&&!htTimer)htTimer=setTimeout(function(){htTimer=0;loadHoneytokens();},700);
 if(curView==='payloads'&&e.event==='DOWNLOAD_ATTEMPT'&&!payloadT)payloadT=setTimeout(function(){payloadT=0;loadPayloads();},800);
 // Update the live rail the instant an event streams, from the event's own data, so
@@ -759,7 +775,7 @@ if(e.event==='SESSION_START'||e.event==='SESSION_END')scheduleActive();
 if(detailIP&&srcOf(e)===detailIP&&!frozen)scheduleDetailRefresh();
 }
 
-var VIEWS={countdown:['Top 10','Finished sessions · select any action to replay it'],feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','busiest recorded source IPs'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['JT Reveals','Backstage with Justin · TRL ’99 · times in UTC']};
+var VIEWS={club:['Fan club','Visitor posts and votes · latest first · times in UTC'],countdown:['Top 10','Finished sessions · select any action to replay it'],feed:['Live feed','streaming events as they arrive'],live:['Live sessions','watch an attacker at the keyboard, right now'],sources:['Sources','busiest recorded source IPs'],recon:['Recon','port scans, geography, and client tooling'],payloads:['Payload pulls','the malware URLs attackers tried to fetch, by source'],honeytokens:['JT Reveals','Backstage with Justin · TRL ’99 · times in UTC']};
 var curView='feed';
 function showView(name){
 curView=name;
@@ -772,6 +788,7 @@ document.getElementById('view_sub').textContent=VIEWS[name][1];
 if(name==='sources'||name==='recon')loadOverview();
 if(name==='payloads')loadPayloads();
 if(name==='countdown')loadCountdown();
+if(name==='club')loadClub();
 if(name==='honeytokens')loadHoneytokens();
 }
 
@@ -893,6 +910,7 @@ var var_acc='#60a5fa';
 
 function renderRecon(){
 var o=overview||{},ports=o.by_port||[],ctys=o.by_country||[],uas=o.user_agents||[];
+showWebHints(o.web_hints||{});
 var surf=o.surface||[];
 var sb=document.getElementById('rec_surface');sb.textContent='';setNum('surf_count',surf.length);
 if(!surf.length)sb.appendChild(el('div','empty','No services configured.'));
@@ -974,6 +992,7 @@ var t=overview.totals||{};
 // header so the two never disagree, and the five live-feed stat cards are
 // whole-UTC-day counts from the server rollup (overview.today), not the capped
 // in-page event buffer, so they stay accurate on a busy sensor.
+setNum('nav_club',t.club||0);
 setNum('nav_src',(t.sources||0)+(t.sources_capped?'+':''));
 setNum('r_scans',t.port_scans||0);
 setNum('r_countries',(overview.by_country||[]).length);
@@ -1014,7 +1033,7 @@ function baitName(token){
 var parts=token.split(':'),name=parts.slice(1).join(':');
 if(token==='jt-reveal:wp-admin')return 'WordPress admin';
 if(token==='jt-reveal:wp-admin-backup')return 'WordPress backups';
-var kinds={'web-backup':'Web backup','loot-view':'Photo opened','loot-grab':'Photo copied','ascii-view':'Image viewer','vault':'Vault'};
+var kinds={'web-club':'Fan club','web-api':'Archive API','web-backup':'Web backup','loot-view':'Photo opened','loot-grab':'Photo copied','ascii-view':'Image viewer','vault':'Vault'};
 return kinds[parts[0]]&&name?kinds[parts[0]]+' · '+name:token;
 }
 function htMatch(text){return text.toLowerCase().indexOf(htSearch.value.trim().toLowerCase())!==-1;}
@@ -1325,7 +1344,7 @@ it.appendChild(rp);
 var replayEl=document.getElementById('replay');
 var replayBox=replayEl.querySelector('.replaybox');
 var termEl=document.getElementById('term');
-` + albumJS + countdownJS + `
+` + albumJS + countdownJS + clubJS + `
 var replayActive=false,replayGeneration=0;
 var liveES=null;
 function closeTheater(){
@@ -1535,8 +1554,8 @@ var suppressNotify=false,sseStarted=false,suppressT=0;
 // overview holds the server-side recon rollup (scans, geography, user agents)
 // that drives the Sources and Recon views and the port-scan stat card.
 var overview=null,overviewT=0;
-var NOTABLE={DOWNLOAD_ATTEMPT:1,EXEC_ATTEMPT:1,HONEYTOKEN:1};
-var LABELS={DOWNLOAD_ATTEMPT:'Payload pull',EXEC_ATTEMPT:'Exec attempt',HONEYTOKEN:'JT Reveal'};
+var NOTABLE={BOARD_POST:1,DOWNLOAD_ATTEMPT:1,EXEC_ATTEMPT:1,HONEYTOKEN:1};
+var LABELS={BOARD_POST:'Fan club',DOWNLOAD_ATTEMPT:'Payload pull',EXEC_ATTEMPT:'Exec attempt',HONEYTOKEN:'JT Reveal'};
 function labelOf(ev){return LABELS[ev]||ev;}
 
 // flashColor turns an event colour into the translucent tint a new row briefly
@@ -1583,6 +1602,10 @@ if(NOTABLE[e.event]){toast({icon:'downloads',event:e.event,title:labelOf(e.event
 // We mark it with a gold toast (a wink to turn-of-the-millennium pop), a confetti
 // burst, and an upbeat synthesized riff when sound is on.
 function prizeLine(token){
+if(token==='web-club:fortune')return 'Eight flaps. Eight Justin Timberlakes.';
+if(token==='web-club:photo')return 'Lindsey’s thumb made the front row.';
+if(token==='web-api:ollama')return 'Justin is still number one on TRL.';
+if(token==='web-api:elasticsearch')return 'Insert disk 2 for the rest of his hair.';
 var card=byToken.get(token);
 if(card)return card.answer;
 if(token==='jt-reveal:wp-admin-backup')return 'Justin’s 1999 desktop restored.';
@@ -1828,7 +1851,7 @@ load();loadConsoles();loadOverview();loadActive();
 // Refresh the recon rollup (and the port-scan stat card it feeds) on a slow,
 // bounded timer so it stays current without re-reading the whole log per event.
 setInterval(loadOverview,30000);
-setInterval(function(){if(curView==='honeytokens')loadHoneytokens();},30000);
+setInterval(function(){if(curView==='club')loadClub();if(curView==='honeytokens')loadHoneytokens();},30000);
 // Poll the live-session rail often enough to feel real time, updating the elapsed
 // timers and the nav badge; SESSION_START/END also nudge it immediately.
 setInterval(loadActive,3000);

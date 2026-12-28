@@ -373,6 +373,12 @@ func makeLootPath() string {
 func pickProfile() profileDef { return profiles[mrand.IntN(len(profiles))] }
 
 func profileByName(name string) (profileDef, bool) {
+	// Keep the API surface opt-in. Random installations only use profiles.
+	if name == "lab" {
+		return profileDef{"lab", []string{"data", "lab", "dev"}, func() []ServiceSpec {
+			return []ServiceSpec{{"ssh", 22, ""}, {"http", 80, "wordpress"}, {"http", 9200, "elasticsearch"}, {"http", 11434, "ollama"}}
+		}}, true
+	}
 	for _, p := range profiles {
 		if p.name == name {
 			return p, true

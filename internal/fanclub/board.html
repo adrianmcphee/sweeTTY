@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Just Justin ★ Justin Timberlake Fan Club :: Message Board</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#282143;font:13px/1.45 Verdana,Arial,sans-serif;background-color:#100d35;background-image:radial-gradient(1px 1px at 10px 24px,#ada4dd,transparent),radial-gradient(2px 2px at 55px 11px,#ebdeff,transparent),radial-gradient(1px 1px at 38px 62px,#98afff,transparent);background-size:61px 76px,123px 82px,50px 68px}
+.wrap{max-width:980px;margin:18px auto;border:3px ridge #d2d7ff;background:#d8d5ef;box-shadow:0 10px 45px #060325}
+a{color:#393198;font-weight:bold}a:hover{color:#b42074}
+.top,nav,footer,.box h2,.box h3,.thead{font:700 12px/1.35 Verdana,Arial,sans-serif}
+.top,footer{display:flex;justify-content:space-between;padding:6px 12px;color:#dedfff;background:#1a1750;gap:6px;flex-wrap:wrap}
+.banner{display:flex;position:relative;align-items:center;justify-content:space-between;background:repeating-linear-gradient(#fff0 0 2px,#ffffff0c 2px 3px),radial-gradient(ellipse at 68% 80%,#aba4e8,transparent 58%),linear-gradient(115deg,#231854,#4947aa 65%,#362472);padding:17px 36px;color:white;overflow:hidden}
+.banner:before{content:'✦   ·    ☆    ·   ✧    ·    ✦';position:absolute;top:15px;left:46%;font:24px Georgia;letter-spacing:7px;color:#e3ddff}
+h1{font:italic 900 clamp(42px,8vw,82px)/1 Georgia,serif;letter-spacing:-.07em;margin:0;text-shadow:2px 2px #683e99,4px 4px #130f45}
+h1 span{color:#ffdcf7}h1 sup{font-size:.32em;color:#ffe58f;vertical-align:top}
+.tag{margin:8px 0 0 5px;text-transform:uppercase;letter-spacing:.18em;font:700 11px Verdana,sans-serif}
+.shots{display:flex;gap:0;align-items:center;margin-right:8px}
+.shots img,.polaroid{width:98px;height:110px;object-fit:cover;object-position:top;border:5px solid white;border-bottom-width:12px;box-shadow:2px 4px 5px #14133b80;transform:rotate(-8deg)}
+.shots img+img{transform:rotate(5deg);margin-left:-5px}
+.shots img:last-child{transform:rotate(12deg)}
+nav{display:flex;gap:2px;flex-wrap:wrap;padding:3px;background:#8480bc}
+nav a,.btn,button{padding:7px 12px;border:2px outset #e0def4;background:linear-gradient(#fff,#cecaea);color:#32286c;text-decoration:none;text-align:center;cursor:pointer;font:700 12px Verdana,Arial,sans-serif}
+nav a{flex:auto}
+button:active,.btn:active,nav a:active{border-style:inset}
+.notice{padding:7px 12px;background:#fffbd5;color:#503c63;border-bottom:1px solid #9992b6;font-size:12px}
+.notice b{color:#ae1963}
+main{padding:12px}
+.heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.heading strong{font-size:15px;color:#372e76}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px}
+.box{border:1px solid #655c98;background:#f7f6ff;box-shadow:1px 1px white;margin-bottom:12px;overflow-wrap:anywhere;min-width:0}
+.box h2,.box h3{margin:0;padding:7px 10px;background:linear-gradient(#635aab,#403781);color:white;letter-spacing:.02em;border-bottom:1px solid #282354}
+.box h2{font-size:14px}
+.box h2 span,.box h3 span{color:#ffea8b}
+.pad{padding:12px}
+.pad p:first-child{margin-top:0}
+.pad p:last-child{margin-bottom:0}
+.row,.thead{display:grid;grid-template-columns:minmax(0,1fr) 65px 125px;align-items:center;border-bottom:1px solid #c6c1de}
+.row:nth-child(even),.msg:nth-child(even){background:#eae8fa}
+.thead{background:#d2cdee;color:#494273;font-size:11px}
+.row>*{padding:10px}
+.thead>*{padding:5px 4px;white-space:nowrap}
+.row>*+*,.thead>*+*{border-left:1px solid #cdc9e4;text-align:center}
+.row a{text-decoration:none}
+.row a:hover{text-decoration:underline}
+.row small,.postdate{display:block;color:#60587e;font-size:11px}
+.row b:last-child{font-size:11px;color:#554b89}
+.folder{position:relative;float:left;width:18px;height:13px;background:linear-gradient(#fffeb0,#f6b84c);border:1px solid #a47730;margin:6px 11px 6px 0;box-shadow:inset 1px 1px white}
+.folder:before{position:absolute;top:-4px;left:-1px;width:7px;height:3px;background:#ffd664;border:1px solid #a47730;border-bottom:0;content:''}
+.row small{margin-left:29px}
+.rooms a{display:block;padding:7px 9px;border-bottom:1px solid #d5cfed;text-decoration:none}
+.rooms a:before{content:'» ';color:#b62070}
+.poll label{display:flex;align-items:center;gap:6px;margin:6px 0;cursor:pointer}
+.poll img{width:34px;height:34px;object-fit:cover;border:1px solid #afa1d0}
+.poll button,.fields button{margin-top:9px}
+.poll strong{margin-left:auto}
+.msg{display:grid;grid-template-columns:150px 1fr;border-bottom:1px solid #c2b9de}
+.author{padding:12px;color:#412c82;background:#dcd8f0;font-weight:bold}
+.author i{display:block;font:italic 900 29px Georgia;line-height:42px;width:44px;background:linear-gradient(145deg,#9b75c7,#352669);text-align:center;border:2px outset white;color:#fff4ab;margin:5px 0}
+.author small{display:block;font-weight:400}
+.msg p{white-space:pre-wrap}
+.sig{display:block;border-top:1px dashed #9c92b6;padding-top:6px;color:#694384;font:italic 14px Georgia}
+.fields label{display:block;margin:10px 0 3px;font-weight:bold;font-size:12px}
+input:not([type=radio]),select,textarea{font:14px Arial,sans-serif;width:100%;max-width:100%;background:white;color:#211645;border:2px inset #bbb6dc;padding:6px}
+textarea{resize:vertical}
+.directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:2px}
+.directory div{padding:12px;background:#eceafb}
+.pass,.exclusive{text-align:center;padding:24px;background:#26205a;color:white}
+.pass .ticket{width:min(380px,100%);margin:0 auto;background:linear-gradient(120deg,#fee9ff,#b9dbff,#f1d8ff);border:6px double #221455;color:#271757;padding:18px}
+.ticket b{font:italic 900 35px Georgia;display:block}
+.ticket strong{font-size:23px}
+.ticket img{width:140px;height:148px;margin:14px auto;display:block}
+.shot{position:relative;max-width:380px;margin:12px auto;overflow:hidden;border:8px solid white}
+.shot img{width:100%;display:block}
+.shot:after{content:'';position:absolute;bottom:-35%;left:-24%;height:100%;width:115%;border-radius:50%;background:radial-gradient(ellipse at 65% 20%,#ffc4a0,#9c443d 55%,#532535);filter:blur(8px);transform:rotate(28deg)}
+footer{font-size:10px}
+@media(max-width:735px){
+.wrap{margin:0;border:0}.banner{padding:16px}.shots img{width:68px;height:82px}.shots img:first-child{display:none}.tag{font-size:9px;letter-spacing:.07em}
+.cols{display:flex;flex-direction:column;gap:0}.cols>div{order:1}.cols>aside{order:2}.row,.thead{grid-template-columns:minmax(0,1fr) 60px 110px}
+.top{font-size:10px}.msg{grid-template-columns:106px minmax(0,1fr)}.author{padding:8px;font-size:11px}.banner:before{display:none}
+}
+@media(max-width:530px){
+main{padding:7px}.shots img:last-child{display:none}.row,.thead{grid-template-columns:minmax(0,1fr) 72px}.row>*:last-child,.thead>*:last-child{display:none}.row>*{padding:9px}.msg{display:block}.author{display:flex;align-items:center;gap:8px;font-size:13px}.author i{display:none}
+nav a{padding:7px 6px;font-size:11px}
+}
+.fold{text-align:center;background:repeating-linear-gradient(#fff 0 25px,#dedcf9 25px 26px);padding:24px 12px;font:italic 18px/1.45 Georgia,serif;color:#48245b}
+.fold h3{margin:0 0 15px;font:bold italic 25px Georgia,serif;color:#932064;background:none}
+.fold a{display:inline-block;padding:10px}
+.fold .flaps{margin:18px auto;display:grid;grid-template-columns:repeat(2,1fr);max-width:245px;aspect-ratio:1;border:1px solid #9a8fcb;box-shadow:4px 5px 0 #39277227;transform:rotate(-3deg)}
+.flaps a{display:grid;place-items:center;background:linear-gradient(45deg,#fbd7e8 49%,#e6a3cd 50%,#ffe4f9 52%);font-weight:bold;text-decoration:none}
+.flaps a:nth-child(2){background:linear-gradient(-45deg,#bce5ff 49%,#81b0e1 50%,#e0eafe 52%)}
+.flaps a:nth-child(3){background:linear-gradient(-45deg,#ffb9b4 49%,#e18a88 50%,#ffd1cc 52%)}
+.flaps a:nth-child(4){background:linear-gradient(45deg,#acf1cb 49%,#80cca9 50%,#d1faec 52%)}
+.flaps a:hover,.flaps a:focus{outline:2px solid #502280;z-index:1}
+.fold strong{display:block;color:#9a165a;font-size:30px}
+.fold del{font-size:22px}
+@media print{body,.pass{background:white}.top,.banner,nav,.notice,footer,.heading,aside{display:none}.cols{display:block}.wrap,.box{border:0;box-shadow:none}}
+</style></head>
+<body><div class="wrap">
+<div class="top"><span>★ THE UNOFFICIAL JUSTIN TIMBERLAKE FAN CLUB</span><span>Saturday, November 20, 1999</span></div>
+<header class="banner"><div><h1><span>Just</span> Justin<sup>★</sup></h1><div class="tag">Fan club message board &nbsp; • &nbsp; Est. 1998</div></div>
+<div class="shots"><img src="?photo=vest" alt="Justin in the yellow vest"><img src="?photo=tips" alt="Justin with frosted tips"><img src="?photo=blue" alt="Justin in sunglasses"></div></header>
+<nav><a href="?">Board index</a><a href="?room=On+tour">Concerts</a><a href="?room=Photo+swaps">Photo swaps</a><a href="?room=Magazines+%26+posters">Magazines</a><a href="?members">Members</a>{{if or .Posts .Preview}}<a href="?pass">My fan pass</a>{{end}}{{if or (ge .Posts 3) .Preview}}<a href="?exclusive">Members only ★</a>{{end}}</nav>
+<div class="notice">{{if .Preview}}<b>Operator preview</b> · Fictional members only. Forms and logging are off.{{else if ge .Posts 3}}<b>New scan!</b> You made the list! <a href="?exclusive">See my exclusive Justin photo</a>. Please credit me if you repost.{{else if .Posts}}<b>Welcome to the club, {{.Name}}!</b> <a href="?pass">Print your fan pass</a>. Three posts unlock my exclusive Justin photo!{{else}}<b>From Lindsey, your webmistress</b> &nbsp; Please put tour spoilers in the subject. Birthday book pages due Dec 1st!{{end}}</div>
+<main><div class="heading"><strong>Just Justin &raquo; {{if .Topic}}{{.Topic.Room}}{{else if .Room}}{{.Room}}{{else if .Directory}}Member directory{{else}}Message board{{end}}</strong>
+{{if not .Preview}}{{if .Topic}}<a class="btn" href="#reply">Post reply</a>{{else}}<a class="btn" href="?new&amp;room={{.Room}}">+ New topic</a>{{end}}{{end}}</div>
+<div class="cols"><div>
+{{if .Game}}
+<section class="box"><h2>Megz99’s homemade fortune teller</h2><div class="fold">
+<h3>Which guy will you marry?</h3>
+{{if .Fortune}}
+Flap {{.Fortune}} says…
+<strong>{{if eq .Fortune "8"}}<del>JC</del> {{end}}Justin Timberlake!</strong>
+<img class="polaroid" src="?photo=blue" alt="Justin in blue shades">
+<p>{{if eq .Fortune "8"}}Who peeled the glue off number eight???{{else}}If you got him too, please tell me what day.<br>We have to start keeping a calendar.{{end}}</p>
+<a href="?game">Try again</a>
+{{else if .Color}}You picked {{.Color}}! Now pick a number.
+<div class="flaps">{{range .Flaps}}<a href="?game={{$.Color}}&amp;flap={{.}}">{{.}}</a>{{end}}</div>
+{{else}}Pick a color. No peeking!!
+<div class="flaps"><a href="?game=Pink">Pink</a><a href="?game=Blue">Blue</a><a href="?game=Red">Red</a><a href="?game=Green">Green</a></div>
+{{end}}<a href="?topic=j14">Read the J-14 thread</a></div></section>
+{{else if .Pass}}
+<div class="box pass"><div class="ticket"><b>Just Justin</b>FAN CLUB MEMBER<img class="polaroid" src="?photo=blue" alt="Justin"><strong>{{if .Name}}{{.Name}}{{else}}LindsJT{{end}}</strong>
+<hr>★ BACKSTAGE ACCESS ★<p>Admits one to the line for wristbands for the drawing for backstage access.</p><small>VOID IF LAMINATED</small></div><p>Please print, cut out and laminate.</p></div>
+{{else if .Photo}}
+<div class="box exclusive"><b>★ MEMBERS ONLY • JUSTIN UP CLOSE ★</b>
+<div class="shot"><img src="?photo=exclusive" alt="Justin, partly obscured by a thumb"></div>
+<p>He looked right at me when I took this!!!<br>Sorry about my thumb. I had one exposure left.</p><i>~ Lindsey ~</i></div>
+{{else if .Directory}}
+<section class="box"><h2>Member directory ({{len .Members}})</h2><div class="directory">{{range .Members}}<div><a href="?find={{.Name}}">{{.Name}}</a><br><small>{{.Town}}</small></div>{{end}}</div></section>
+{{else if .Topic}}
+<section class="box"><h2>{{.Topic.Title}}</h2>
+{{range .Topic.Messages}}<article class="msg"><div class="author">{{.Name}}<i>{{initial .Name}}</i><small>{{if eq .Name "LindsJT"}}Webmistress{{else}}Club member{{end}}</small></div>
+<div class="pad"><span class="postdate">Posted {{.Date}}</span><p>{{.Text}}</p>{{if .Sig}}<span class="sig">{{.Sig}}</span>{{end}}</div></article>{{end}}
+{{if eq .Topic.ID "j14"}}<div class="notice">Megz99 sent in her own version! <a href="?game">Try the fortune teller</a></div>{{end}}
+<div id="latest">{{if and .Posts (not .Preview)}}<div class="notice">Thanks, {{.Name}}! <a href="?pass">Print your fan pass</a> · {{if ge .Posts 3}}<a href="?exclusive">Your exclusive photo is ready!</a>{{else}}{{if eq .Posts 2}}<a href="?game">Play Meg’s fortune teller</a> · {{end}}{{.Posts}} of 3 posts for the exclusive photo.{{end}}</div>{{end}}</div></section>
+{{else if not .New}}
+<section class="box"><h2><span>★</span> {{if .Find}}Search results for “{{.Find}}”{{else if .Room}}{{.Room}}{{else}}Latest discussions{{end}}</h2>
+<div class="thead"><span>Subject / Started by</span><span>Replies</span><span>Last post</span></div>
+{{range .Threads}}<div class="row"><div><i class="folder"></i><a href="?topic={{.ID}}">{{.Title}}</a><small>{{.Room}} · {{(index .Messages 0).Name}}</small></div><div>{{replies .}}</div><b>{{(last .).Name}}<br>{{(last .).Date}}</b></div>{{else}}<p class="pad">No topics found. <a href="?">Back to the board</a></p>{{end}}</section>
+{{end}}
+{{if and (not .Game) (or .New (and .Topic (not .Preview)))}}
+<section class="box" id="reply"><h2>{{if .Topic}}Post a reply{{else}}Start a new topic{{end}}</h2>
+<form class="pad fields" action="/forum/" method="post">
+<label for="nick">Screen name</label><input id="nick" required name="name" maxlength="22" value="{{.Name}}" autocomplete="off">
+{{if .Topic}}<input type="hidden" name="topic" value="{{.Topic.ID}}">{{else}}
+<label for="room">Board</label><select name="room" id="room">{{range .Rooms}}<option {{if eq . $.Room}}selected{{end}}>{{.}}</option>{{end}}</select>
+<label for="subject">Subject</label><input name="title" id="subject" required maxlength="72">
+{{end}}
+<label for="message">Message</label><textarea name="text" required id="message" rows="5" maxlength="480"></textarea>
+<small>480 characters max. No HTML. Please keep personal details off the board.</small><br>
+<button type="submit">{{if .Topic}}Submit reply{{else}}Post topic{{end}}</button></form></section>
+{{end}}
+</div><aside>
+<section class="box rooms"><h3><span>★</span> Jump to a board</h3>{{range .Rooms}}<a href="?room={{.}}">{{.}}</a>{{end}}</section>
+<section class="box"><h3><span>★</span> Picture of the week</h3>
+<div class="pad poll">Which Justin should go on our December homepage?
+{{if or .Preview .Vote}}{{range $i,$v:=.Choices}}<label>{{$v}}<strong>{{index $.Votes $i}}</strong></label>{{end}}{{if .Vote}}<small>You voted for {{.Vote}}. Thanks!</small>{{end}}
+{{else}}<form method="post" action="/forum/">{{range $i,$v:=.Choices}}<label><input type="radio" name="vote" value="{{$v}}" required><img src="?photo={{index (photosForPoll) $i}}" alt="">{{$v}}</label>{{end}}<button>Cast my vote</button></form>{{end}}</div></section>
+{{if not .Preview}}<section class="box"><h3><span>★</span> Search the board</h3>
+<form class="pad fields" method="get" action="/forum/"><input type="search" aria-label="Search messages" name="find" maxlength="40" placeholder="Subject, member or word"><button>Search</button></form></section>{{end}}
+<section class="box"><h3><span>★</span> Board stats</h3><div class="pad"><b>{{len .Members}}</b> listed members<br><b>{{.Total}}</b> messages<br>Last update Nov 20, 1999</div></section>
+</aside></div></main>
+<footer><span>Just Justin • Unofficial fan site • Lindsey’s homepage</span><span>Best viewed in 800 × 600 • Netscape 4.0+</span></footer>
+</div></body></html>

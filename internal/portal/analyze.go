@@ -293,7 +293,7 @@ func analyzeSource(entries []event.Entry) Assessment {
 // phase-bearing.
 func phaseOf(e event.Entry) string {
 	switch e.Event {
-	case "PORT_SCAN", "HTTP_REQUEST", "HTTP_POST", "TLS_HELLO":
+	case "BOARD_POST", "PORT_SCAN", "HTTP_REQUEST", "HTTP_POST", "TLS_HELLO":
 		return phaseRecon
 	case "CREDENTIAL":
 		return phaseBrute
@@ -306,7 +306,7 @@ func phaseOf(e event.Entry) string {
 		// Public backups are ordinary GETs. Admin and shell reveals only
 		// indicate access to the simulated environment.
 		switch kind, _, _ := strings.Cut(e.Note, ":"); kind {
-		case "web-backup":
+		case "web-club", "web-api", "web-backup":
 			return phaseRecon
 		case "jt-reveal", "vault", "loot-view", "loot-grab", "ascii-view":
 			return phaseAccess

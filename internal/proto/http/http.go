@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"sweetty/internal/fanclub"
 	"sweetty/internal/persona"
 	"sweetty/internal/server"
 	"sweetty/internal/vfs"
@@ -58,6 +59,7 @@ const httpDate = "Mon, 02 Jan 2006 15:04:05 GMT"
 // and a style that selects which web stack to impersonate. sleep is the latency
 // source, indirected so tests can run without the per-route delays.
 type Protocol struct {
+	board   fanclub.Board
 	persona *persona.Persona
 	style   string
 	sleep   func(time.Duration)
@@ -78,8 +80,7 @@ type Protocol struct {
 }
 
 // New returns an HTTP protocol bound to the given persona and style. The style
-// is one of "wordpress", "tomcat", or "nginx-static"; any other value falls back
-// to a plain static server.
+// selects a web server or a fixed API transcript. Unknown styles use nginx.
 func New(base *vfs.FS, p *persona.Persona, style string) server.Protocol {
 	return &Protocol{
 		persona: p,
@@ -136,6 +137,13 @@ func (pr *Protocol) Handle(s *server.Session) {
 			break
 		}
 	}
+	route := pathOnly(path)
+	isBoard := fanclub.Routes(route) && !pr.apiStyle()
+	var cookie string
+	if isBoard {
+		cookie = headers["cookie"]
+		delete(headers, "cookie")
+	}
 	s.LogHTTPRequest(method, requestLine, path, headers)
 
 	var body string
@@ -155,7 +163,27 @@ func (pr *Protocol) Handle(s *server.Session) {
 
 	ua := strings.ToLower(headers["user-agent"])
 	plain := headers["accept"] == "text/plain" || (!strings.Contains(headers["accept"], "text/html") && (strings.HasPrefix(ua, "curl/") || strings.HasPrefix(ua, "wget/")))
-	resp, delay := pr.respondAs(s, method, path, body, plain)
+	var resp string
+	var delay time.Duration
+	switch {
+	case pr.apiStyle():
+		resp = pr.apiResponse(s, method, route)
+	case isBoard:
+		q := fanclub.Request{Listener: s.ListenerPort(), Method: method, Target: path, Body: body, IP: s.SrcIP, Cookie: cookie, ContentType: headers["content-type"], Site: headers["sec-fetch-site"]}
+		if method == "POST" && (len(body) != atoiSafe(headers["content-length"]) || headers["transfer-encoding"] != "") {
+			q.Body = ""
+		}
+		result := pr.board.Handle(q)
+		if result.Action != nil {
+			s.LogBoard(result.Action)
+		}
+		if method == "GET" && result.Reveal != "" {
+			s.LogHoneytoken("web-club:"+result.Reveal, "Just Justin")
+		}
+		resp = pr.boardResponse(result)
+	default:
+		resp, delay = pr.respondAs(s, method, path, body, plain)
+	}
 	if method == "HEAD" {
 		resp = headersOnly(resp)
 	}
@@ -211,10 +239,7 @@ func atoiSafe(s string) int {
 	return n
 }
 
-// readBody reads up to contentLength bytes of the request body using the only
-// input surface the session exposes, line reads. Lines are rejoined with CRLF
-// (HTTP's terminator, which the reader strips) and the result is bounded by both
-// Content-Length and maxBodyBytes. The capture stops early on end of input.
+// readBody captures at most maxBodyBytes, stopping early on short input.
 func readBody(s *server.Session, contentLength int) string {
 	if contentLength <= 0 {
 		return ""
@@ -365,6 +390,9 @@ func (pr *Protocol) respondAs(s *server.Session, method, path, body string, plai
 		return resp, delay
 	}
 	route := pathOnly(path)
+	if route == "/robots.txt" && (method == "GET" || method == "HEAD") && pr.style != "wordpress" {
+		return pr.boardResponse(fanclub.Response{Code: 200, Type: "text/plain; charset=utf-8", Body: "User-agent: *\nDisallow: /forum/\n"}), 0
+	}
 	if resp, ok := pr.backup(s, method, route, plain); ok {
 		// One bounded disk wait per backup. No delay on probes or breadcrumbs.
 		if method == "GET" && route != "/.env" {
@@ -420,6 +448,8 @@ func (pr *Protocol) respondWordPress(s *server.Session, srcIP, method, path, bod
 		h["Vary"] = "Accept-Encoding"
 		return apacheResponse(200, "OK", "text/html; charset=UTF-8", wpFrontPage(pr.persona), h), 0
 
+	case route == "/wp-includes/css/dist/block-library/style.min.css":
+		return apacheResponse(200, "OK", "text/css; charset=UTF-8", "body{max-width:760px;margin:6vw auto;padding:0 20px;font:18px/1.55 system-ui}a{color:inherit}.site-description,footer{font-size:.85em;color:#555}main{margin:4em 0}", base), 0
 	case route == "/wp-login.php":
 		if method == "POST" {
 			// Capture the guessed credential, then decide whether this source has
@@ -682,7 +712,8 @@ func wpFrontPage(p *persona.Persona) string {
 <main id="main" class="site-main">
 <article class="post-1 post type-post status-publish">
 <h2 class="entry-title"><a href="/?p=1" rel="bookmark">Hello world!</a></h2>
-<div class="entry-content"><p>Welcome to WordPress. This is your first post. Edit or delete it, then start writing!</p></div>
+<div class="entry-content"><p>Welcome to WordPress. This is your first post. Edit or delete it, then start writing!</p>
+<p><a href="/forum/">Old message board</a></p></div>
 </article>
 </main>
 <footer class="site-footer"><p>Proudly powered by <a href="https://wordpress.org/">WordPress</a></p></footer>
@@ -747,7 +778,7 @@ func wpReadme(p *persona.Persona) string {
 }
 
 func wpRobots() string {
-	return "User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\n"
+	return "User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\nDisallow: /forum/\n"
 }
 
 // apache501Body is Apache's default 501 page, captured from httpd:2.4, with the
