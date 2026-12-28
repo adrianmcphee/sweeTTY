@@ -74,6 +74,63 @@ func TestPrivateThreadAndRewards(t *testing.T) {
 	}
 }
 
+func TestInnGuestbook(t *testing.T) {
+	var b Board
+	q := submit("name=JTsPager&topic=first&text=Check+me+in")
+	q.Cookie = inviteReader(t, &b)
+	get := Request{Method: "GET", Target: "/forum/?topic=first", Cookie: q.Cookie, IP: q.IP}
+	guestbook := b.Handle(get).Body
+	for _, want := range []string{"The Just-Inn", "Front Desk", "Sign the guestbook", "Lindsey, ur Inn Keeper", "Room 131"} {
+		if !strings.Contains(guestbook, want) {
+			t.Errorf("guestbook missing %q", want)
+		}
+	}
+	if strings.Contains(guestbook, "?pass") {
+		t.Fatal("room key before check-in")
+	}
+	res := b.Handle(q)
+	if res.Location != "/forum/?topic=first#latest" || res.Action == nil || res.Action.Kind != "Reply" || res.Action.Room != "Room 131" {
+		t.Fatal("check-in must be a regular reply")
+	}
+	b.readers[b.key(q.Cookie)].Posts[0].Posted = time.Now().Add(-time.Minute)
+	page := b.Handle(get)
+	if !strings.Contains(page.Body, "Check me in") || strings.Count(page.Body, "mint on ur pillow") != 1 || page.Action != nil {
+		t.Fatal("missing guestbook entry or Inn Keeper reply")
+	}
+	get.Target = "/forum/?pass"
+	key := b.Handle(get).Body
+	if !strings.Contains(key, "ROOM 131") || !strings.Contains(key, "JTsPager") || !strings.Contains(key, "?topic=wakeup") {
+		t.Fatal("missing personalized room key")
+	}
+	get.Cookie = inviteReader(t, &b)
+	if strings.Contains(b.Handle(get).Body, "JTsPager") {
+		t.Fatal("shared room key")
+	}
+	get.Target = "/forum/?topic=first"
+	if other := b.Handle(get).Body; strings.Contains(other, "Check me in") || strings.Contains(other, "mint on ur pillow") {
+		t.Fatal("shared guestbook exchange")
+	}
+}
+
+func TestInnFollowups(t *testing.T) {
+	seen := map[string]string{}
+	for _, thread := range archive {
+		post := contribution{Posted: time.Now().Add(-time.Minute), Topic: thread.ID, Room: thread.Room, Msg: message{Name: "JTsPager", Text: "hi"}}
+		got := topics(reader{Posts: []contribution{post}})[0].Messages
+		if len(got) != len(thread.Messages)+2 || got[len(got)-2] != post.Msg {
+			t.Fatalf("%s: expected one follow-up after the visitor", thread.ID)
+		}
+		reply := got[len(got)-1]
+		if reply.Sig == "" || reply == regularReply("", thread.Room) {
+			t.Errorf("%s: missing thread-specific reply", thread.ID)
+		}
+		if prev := seen[reply.Text]; prev != "" {
+			t.Errorf("%s and %s share a reply", prev, thread.ID)
+		}
+		seen[reply.Text] = thread.ID
+	}
+}
+
 func TestBoardLimitsAndVotes(t *testing.T) {
 	var b Board
 	cookie := inviteReader(t, &b)

@@ -20,13 +20,13 @@ func TestClubActivityAndPreview(t *testing.T) {
 	if err := json.Unmarshal([]byte(storeGet(t, p, "/dashboard/fanclub")), &got); err != nil || len(got.Recent) != clubLimit || got.Topics != clubLimit+2 || got.Recent[0].Title != "private49" {
 		t.Fatal("club projection", err)
 	}
-	for _, suffix := range []string{"", "?topic=j14", "?game=Pink&flap=1", "?pass", "?exclusive", "?members"} {
+	for _, suffix := range []string{"", "?topic=first", "?topic=wakeup", "?room=Room+131", "?topic=j14", "?game=Pink&flap=1", "?pass", "?exclusive", "?members"} {
 		w := dashGet(t, p, "/dashboard/fanclub/preview"+suffix)
 		body := w.Body.String()
 		if w.Code != 200 || strings.Contains(body, "private49") || strings.Contains(body, "<form") || !strings.Contains(w.Header().Get("Content-Security-Policy"), "form-action 'none'") {
 			t.Fatal("unsafe preview", suffix)
 		}
-		if !strings.Contains(body, "From Lindsey, your webmistress") || strings.Contains(strings.ToLower(body), "preview") {
+		if !strings.Contains(body, "Lindsey, ur Inn Keeper") || strings.Contains(strings.ToLower(body), "preview") {
 			t.Fatal("expected Lindsey’s board notice", suffix)
 		}
 	}

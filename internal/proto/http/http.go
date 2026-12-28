@@ -177,7 +177,7 @@ func (pr *Protocol) Handle(s *server.Session) {
 			s.LogBoard(result.Action)
 		}
 		if method == "GET" && result.Reveal != "" {
-			s.LogHoneytoken("web-club:"+result.Reveal, "Just Justin")
+			s.LogHoneytoken("web-club:"+result.Reveal, "The Just-Inn")
 		}
 		if result.Opened {
 			s.LogRaw("BOARD_OPEN", "index")

@@ -511,7 +511,7 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 
 <section class="view" id="view_club">
 <div class="panel">
-<div class="clubhead"><img src="/dashboard/jt-cards/jt3.jpg" alt=""><div><h2>Just Justin</h2><span id="club_totals">Checking the board…</span></div>
+<div class="clubhead"><img src="/dashboard/jt-cards/jt3.jpg" alt=""><div><h2>The Just-Inn</h2><span id="club_totals">Checking the board…</span></div>
 <a class="fbtn" id="club_preview" href="/dashboard/fanclub/preview" target="_blank" rel="noopener noreferrer">Preview 1999 board ↗</a></div>
 <div id="club_invites"></div>
 <input class="fsearch" type="search" id="club_search" aria-label="Filter fan club activity" placeholder="Search the latest 48 by name, message or IP">
@@ -631,8 +631,8 @@ function svcOf(e){if(!e.protocol&&!e.port)return '';return (e.protocol||'?')+(e.
 function hms(t){return t?String(t).slice(11,19):'';}
 function summary(e){
 if(e.event==='BOARD_INVITE')return e.data==='trail'?'Board invitation · four cards in order':'Board invitation · return visit';
-if(e.event==='BOARD_OPEN')return 'Opened the Just Justin board';
-if(e.event==='BOARD_POST')return e.board&&e.board.kind==='Vote'?'Voted in the fan poll':'Posted on the Just Justin board';
+if(e.event==='BOARD_OPEN')return 'Opened The Just-Inn';
+if(e.event==='BOARD_POST')return e.board&&e.board.kind==='Vote'?'Voted in the fan poll':'Posted at The Just-Inn';
 if(e.event==='HONEYTOKEN')return prizeLine(e.note||'')+'  ·  '+baitName(e.note||'');
 if(e.event==='CREDENTIAL')return (e.username||'user')+'  ·  '+(e.note||'login attempt');
 if(e.event==='SESSION_END')return quantity((e.cmd_count||0),'command')+'  ·  '+((e.duration_ms||0)/1000).toFixed(1)+'s';

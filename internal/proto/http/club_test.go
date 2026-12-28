@@ -32,7 +32,7 @@ func TestBoardLoopback(t *testing.T) {
 				if strings.HasPrefix(route, "/forum/") && !strings.Contains(page, " 404 ") {
 					t.Fatal("uninvited page must be missing", route)
 				}
-				if strings.Contains(page, "Just Justin") || strings.Contains(page, "/forum/") || strings.Contains(page, "303 See Other") {
+				if strings.Contains(page, "The Just-Inn") || strings.Contains(page, "/forum/") || strings.Contains(page, "303 See Other") {
 					t.Fatal("unexpected invitation", route)
 				}
 			}
@@ -49,7 +49,7 @@ func TestBoardLoopback(t *testing.T) {
 				}
 			}
 			page := get("/forum/")
-			if !strings.Contains(page, "Just Justin") || !strings.Contains(page, "frame-ancestors 'none'") || strings.Contains(page, "Set-Cookie:") {
+			if !strings.Contains(page, "The Just-Inn") || !strings.Contains(page, "frame-ancestors 'none'") || strings.Contains(page, "Set-Cookie:") {
 				t.Fatal("invalid index")
 			}
 			msg := "name=TapeDeck&topic=j14&text=Hello"
@@ -77,7 +77,7 @@ func TestBoardLoopback(t *testing.T) {
 				if e.Event == "BOARD_OPEN" {
 					opens++
 				}
-				if e.Event == "HONEYTOKEN" && e.Note == "web-club:fortune" {
+				if e.Event == "HONEYTOKEN" && e.Note == "web-club:fortune" && e.Command == "The Just-Inn" {
 					reveals++
 				}
 			}
