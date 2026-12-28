@@ -7,6 +7,9 @@ document.querySelectorAll('template.jtprint').forEach(function(t){
   if(!prints[card.step-1])prints[card.step-1]=card;else bSides[card.step-1]=card;
   t.dataset.paths.split(' ').forEach(function(path){byToken.set('web-backup:'+path,card);});
   byDigest.set(t.dataset.digest,card);
+  var invited=card.face.cloneNode(true);
+  invited.querySelector('footer').before(el('span','jtnext','Old message board ›'));
+  byDigest.set(t.dataset.invited,{face:invited});
 });
 
 var selectedStep=0,previewIndex=0;

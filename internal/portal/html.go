@@ -513,6 +513,7 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <div class="panel">
 <div class="clubhead"><img src="/dashboard/jt-cards/jt3.jpg" alt=""><div><h2>Just Justin</h2><span id="club_totals">Checking the board…</span></div>
 <a class="fbtn" id="club_preview" href="/dashboard/fanclub/preview" target="_blank" rel="noopener noreferrer">Preview 1999 board ↗</a></div>
+<div id="club_invites"></div>
 <input class="fsearch" type="search" id="club_search" aria-label="Filter fan club activity" placeholder="Search the latest 48 by name, message or IP">
 <div id="club_feed"></div></div></section>
 <section class="view" id="view_honeytokens">
@@ -629,6 +630,8 @@ return port;
 function svcOf(e){if(!e.protocol&&!e.port)return '';return (e.protocol||'?')+(e.port?':'+publicPort(e.port):'');}
 function hms(t){return t?String(t).slice(11,19):'';}
 function summary(e){
+if(e.event==='BOARD_INVITE')return e.data==='trail'?'Board invitation · four cards in order':'Board invitation · return visit';
+if(e.event==='BOARD_OPEN')return 'Opened the Just Justin board';
 if(e.event==='BOARD_POST')return e.board&&e.board.kind==='Vote'?'Voted in the fan poll':'Posted on the Just Justin board';
 if(e.event==='HONEYTOKEN')return prizeLine(e.note||'')+'  ·  '+baitName(e.note||'');
 if(e.event==='CREDENTIAL')return (e.username||'user')+'  ·  '+(e.note||'login attempt');
@@ -762,7 +765,7 @@ bumpUnseen();
 // so refresh promptly on it too, keeping the cards in step with the confetti/flash
 // instead of lagging up to the poll interval. High-volume events stay on the timer.
 if(curView==='sources'||curView==='recon'||NOTABLE[e.event])scheduleOverview();
-if(curView==='club'&&e.event==='BOARD_POST'&&!clubTimer)clubTimer=setTimeout(function(){clubTimer=0;loadClub();},700);
+if(curView==='club'&&(e.event||'').startsWith('BOARD_')&&!clubTimer)clubTimer=setTimeout(function(){clubTimer=0;loadClub();},700);
 if(curView==='honeytokens'&&e.event==='HONEYTOKEN'&&!htTimer)htTimer=setTimeout(function(){htTimer=0;loadHoneytokens();},700);
 if(curView==='payloads'&&e.event==='DOWNLOAD_ATTEMPT'&&!payloadT)payloadT=setTimeout(function(){payloadT=0;loadPayloads();},800);
 // Update the live rail the instant an event streams, from the event's own data, so

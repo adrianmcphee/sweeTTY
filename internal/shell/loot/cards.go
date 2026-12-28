@@ -18,7 +18,7 @@ type Card struct {
 	Name, Question, Answer, Caption, Status string
 	Alt, File, Next, Link                   string
 	Paths                                   []string
-	HTML, Plain                             string
+	HTML, Plain, InvitedHTML                string
 }
 
 var cards = []Card{
@@ -60,6 +60,7 @@ func init() {
 		src := "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(photos[c.File])
 		c.HTML = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Justin Timberlake • " + c.Answer + "</title>" +
 			"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{margin:0}body .jtstage{min-height:100svh}" + CardCSS + "</style>" + c.face(src, true)
+		c.InvitedHTML = strings.Replace(c.HTML, "<footer>", `<a class="jtnext" href="/forum/">Old message board &rsaquo;</a><footer>`, 1)
 		c.Plain = fmt.Sprintf("JT FAN CLUB   /   CARD %02d OF 04\nJustin Timberlake   *   %s\n\n%s\n%s\n\n%s\n", c.Step, c.Caption, c.Question, c.Answer, c.Status)
 		if c.Next != "" {
 			c.Plain += c.Link + "  >  " + c.Next + "\n"
@@ -97,8 +98,8 @@ func (c Card) face(src string, live bool) string {
 func Previews() string {
 	var out strings.Builder
 	for _, c := range cards {
-		fmt.Fprintf(&out, `<template class="jtprint" data-name="%s" data-step="%d" data-paths="%s" data-digest="%x">%s</template>`,
-			c.Name, c.Step, strings.Join(c.Paths, " "), sha256.Sum256([]byte(c.HTML)), c.face("/dashboard/jt-cards/"+c.File, false))
+		fmt.Fprintf(&out, `<template class="jtprint" data-name="%s" data-step="%d" data-paths="%s" data-digest="%x" data-invited="%x">%s</template>`,
+			c.Name, c.Step, strings.Join(c.Paths, " "), sha256.Sum256([]byte(c.HTML)), sha256.Sum256([]byte(c.InvitedHTML)), c.face("/dashboard/jt-cards/"+c.File, false))
 	}
 	return out.String()
 }

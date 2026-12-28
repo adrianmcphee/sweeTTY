@@ -19,6 +19,9 @@ type clubPost struct {
 	Recorded bool   `json:"recorded"`
 }
 type clubProj struct {
+	Trail   int        `json:"trail"`
+	Return  int        `json:"return"`
+	Opened  int        `json:"opened"`
 	Topics  int        `json:"topics"`
 	Replies int        `json:"replies"`
 	Votes   int        `json:"votes"`
@@ -28,6 +31,18 @@ type clubProj struct {
 func (c *clubProj) total() int { return c.Topics + c.Replies + c.Votes }
 
 func (c *clubProj) fold(e event.Entry) {
+	switch e.Event {
+	case "BOARD_INVITE":
+		if e.Data == "trail" {
+			c.Trail++
+		} else if e.Data == "return" {
+			c.Return++
+		}
+		return
+	case "BOARD_OPEN":
+		c.Opened++
+		return
+	}
 	if e.Event != "BOARD_POST" || e.Board == nil {
 		return
 	}

@@ -88,9 +88,6 @@ func (s *Session) handle() {
 	s.protocol.Handle(s)
 }
 
-// ListenerPort identifies a listener without trusting the Host header.
-func (s *Session) ListenerPort() int { return s.port }
-
 // Conn returns the raw connection, for protocols (like telnet) that need to
 // install their own byte-level input handling.
 func (s *Session) Conn() net.Conn { return s.conn }

@@ -75,3 +75,12 @@ func TestProductHints(t *testing.T) {
 		t.Fatal("mutable snapshot")
 	}
 }
+
+func TestInvitationCounts(t *testing.T) {
+	p := newTestPortal(t)
+	appendLog(t, p, `{"event":"BOARD_INVITE","data":"trail"}`, `{"event":"BOARD_INVITE","data":"return"}`, `{"event":"BOARD_OPEN","data":"index"}`)
+	var got clubProj
+	if err := json.Unmarshal([]byte(storeGet(t, p, "/dashboard/fanclub")), &got); err != nil || got.Trail != 1 || got.Return != 1 || got.Opened != 1 || got.total() != 0 || len(got.Recent) != 0 {
+		t.Fatal(got, err)
+	}
+}

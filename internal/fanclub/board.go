@@ -2,7 +2,6 @@ package fanclub
 
 import (
 	"bytes"
-	"crypto/rand"
 	_ "embed"
 	"html/template"
 	"net/url"
@@ -22,7 +21,6 @@ const (
 	maxReaders = 512
 	maxPosts   = 16
 	ttl        = time.Hour
-	cookieName = "jj99"
 )
 
 var choices = []string{"Blue shades", "Yellow vest", "Frosted tips"}
@@ -34,27 +32,32 @@ type contribution struct {
 	Msg                message
 }
 type reader struct {
+	opened  bool
 	IP      string
 	Expires time.Time
 	Vote    string
 	Posts   []contribution
 }
 type Board struct {
+	name    string
+	trails  map[string]*trail
+	queue   [maxTrails]string
+	next    int
 	mu      sync.Mutex
 	readers map[string]*reader
 	votes   [3]int
 }
 
 type Request struct {
-	Listener                                            int
 	Method, Target, Body, IP, Cookie, ContentType, Site string
 	Preview                                             bool
 }
 type Response struct {
-	Code                         int
-	Type, Body, Location, Cookie string
-	Action                       *event.BoardAction
-	Reveal                       string
+	Code                 int
+	Type, Body, Location string
+	Opened               bool
+	Action               *event.BoardAction
+	Reveal               string
 }
 
 func reject(code int, detail string) Response {
@@ -85,10 +88,44 @@ func field(v string, limit int) string {
 }
 
 func (b *Board) Handle(q Request) Response {
-	path, raw, _ := strings.Cut(q.Target, "?")
-	if !q.Preview && path != "/forum/" {
-		return Response{Code: 303, Location: "/forum/"}
+	// A zero response leaves the ordinary web listener in charge of its
+	// own missing-page behavior, even for guessed aliases or malformed forms.
+	var mine reader
+	var votes [3]int
+	opened := false
+	if !q.Preview {
+		now := time.Now()
+		b.mu.Lock()
+		r := b.reader(b.key(q.Cookie), q.IP, now)
+		if r == nil {
+			b.mu.Unlock()
+			return Response{}
+		}
+		path, _, _ := strings.Cut(q.Target, "?")
+		if path != "/forum/" {
+			b.mu.Unlock()
+			return Response{Code: 303, Location: "/forum/"}
+		}
+		if q.Method == "POST" {
+			defer b.mu.Unlock()
+			if q.Target != "/forum/" {
+				return reject(400, "Bad request")
+			}
+			return b.post(q, r, now)
+		}
+		if q.Method == "GET" && q.Target == "/forum/" && !r.opened {
+			r.opened = true
+			opened = true
+		}
+		mine = *r
+		mine.Posts = slices.Clone(r.Posts)
+		votes = b.votes
+		b.mu.Unlock()
 	}
+	if q.Method != "GET" && q.Method != "HEAD" {
+		return reject(405, "Method not allowed")
+	}
+	_, raw, _ := strings.Cut(q.Target, "?")
 	if len(raw) > 256 {
 		return reject(400, "Bad request")
 	}
@@ -96,42 +133,6 @@ func (b *Board) Handle(q Request) Response {
 	if err != nil {
 		return reject(400, "Bad request")
 	}
-	if q.Method != "GET" && q.Method != "HEAD" && (q.Method != "POST" || q.Preview) {
-		return reject(405, "Method not allowed")
-	}
-	key := ""
-	if !q.Preview {
-		// The only cookie we issue is an unquoted base32 token.
-		name := cookieName + strconv.Itoa(q.Listener)
-		for part := range strings.SplitSeq(q.Cookie, ";") {
-			k, v, ok := strings.Cut(strings.TrimSpace(part), "=")
-			if ok && k == name {
-				key = v
-				break
-			}
-		}
-	}
-	now := time.Now()
-	b.mu.Lock()
-	r := b.readers[key]
-	if r != nil && !now.Before(r.Expires) {
-		delete(b.readers, key)
-		r = nil
-	}
-	if r != nil && r.IP != q.IP {
-		r = nil
-	}
-	if q.Method == "POST" {
-		defer b.mu.Unlock()
-		return b.post(q, r, now)
-	}
-	var mine reader
-	if r != nil {
-		mine = *r
-		mine.Posts = slices.Clone(r.Posts)
-	}
-	votes := b.votes
-	b.mu.Unlock()
 	if name := query.Get("photo"); name != "" {
 		file := photos[name]
 		if file == "" || name == "exclusive" && len(mine.Posts) < 3 && !q.Preview {
@@ -139,7 +140,9 @@ func (b *Board) Handle(q Request) Response {
 		}
 		return Response{Code: 200, Type: "image/jpeg", Body: string(loot.Photo(file))}
 	}
-	return render(query, mine, votes, q.Preview)
+	result := render(query, mine, votes, q.Preview)
+	result.Opened = opened
+	return result
 }
 
 func (b *Board) post(q Request, r *reader, now time.Time) Response {
@@ -161,10 +164,6 @@ func (b *Board) post(q Request, r *reader, now time.Time) Response {
 		if len(values) != 1 || !slices.Contains([]string{"vote", "name", "topic", "room", "title", "text"}, k) {
 			return reject(400, "Invalid field")
 		}
-	}
-	create := r == nil
-	if create {
-		r = &reader{IP: q.IP, Expires: now.Add(ttl)}
 	}
 	a := &event.BoardAction{}
 	resp := Response{Code: 303, Location: "/forum/", Action: a}
@@ -222,23 +221,6 @@ func (b *Board) post(q Request, r *reader, now time.Time) Response {
 		a.Text = text
 		r.Posts = append(r.Posts, contribution{now, strings.Clone(id), a.Room, a.Title, message{name, text, "", "Nov 20, 1999"}})
 		resp.Location = "/forum/?topic=" + id + "#latest"
-	}
-	if create {
-		if b.readers == nil {
-			b.readers = make(map[string]*reader)
-		}
-		if len(b.readers) >= maxReaders {
-			var oldest string
-			for k, x := range b.readers {
-				if oldest == "" || x.Expires.Before(b.readers[oldest].Expires) {
-					oldest = k
-				}
-			}
-			delete(b.readers, oldest)
-		}
-		key := rand.Text()
-		b.readers[key] = r
-		resp.Cookie = cookieName + strconv.Itoa(q.Listener) + "=" + key + "; Path=/forum/; Max-Age=" + strconv.Itoa(int(ttl.Seconds())) + "; HttpOnly; SameSite=Strict"
 	}
 	return resp
 }

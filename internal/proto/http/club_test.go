@@ -23,11 +23,30 @@ func TestBoardLoopback(t *testing.T) {
 	for _, style := range []string{"wordpress", "tomcat", "nginx-static"} {
 		t.Run(style, func(t *testing.T) {
 			port, path := clubServer(t, style)
+			cookie := ""
 			get := func(path string) string {
-				return roundtrip(t, port, "GET "+path+" HTTP/1.1\r\nHost: localhost\r\n\r\n")
+				return roundtrip(t, port, "GET "+path+" HTTP/1.1\r\nHost: localhost\r\nAccept: text/html\r\nCookie: "+cookie+"\r\n\r\n")
 			}
-			if !strings.Contains(get("/robots.txt"), "/forum/") {
-				t.Fatal("missing board")
+			for _, route := range []string{"/", "/robots.txt", "/forum/", "/bbs", "/forum/?photo=blue", "/forum/?topic=j14", "/forum/?game=Red&flap=8", "/forum/?find=%ff", "/guestbook"} {
+				page := get(route)
+				if strings.HasPrefix(route, "/forum/") && !strings.Contains(page, " 404 ") {
+					t.Fatal("uninvited page must be missing", route)
+				}
+				if strings.Contains(page, "Just Justin") || strings.Contains(page, "/forum/") || strings.Contains(page, "303 See Other") {
+					t.Fatal("unexpected invitation", route)
+				}
+			}
+			if denied := roundtrip(t, port, "POST /forum/ HTTP/1.1\r\nHost: local\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 16\r\n\r\nvote=Blue+shades"); strings.Contains(denied, "303 See Other") {
+				t.Fatal("uninvited ballot")
+			}
+			for i, route := range []string{"/.env.bak", "/backup.sql", "/backup.zip", "/remote.bak"} {
+				page := get(route)
+				if strings.Contains(page, "/forum/") != (i == 3) {
+					t.Fatal("wrong invite step", i)
+				}
+				if _, suffix, ok := strings.Cut(page, "Set-Cookie: "); ok {
+					cookie, _, _ = strings.Cut(suffix, ";")
+				}
 			}
 			page := get("/forum/")
 			if !strings.Contains(page, "Just Justin") || !strings.Contains(page, "frame-ancestors 'none'") || strings.Contains(page, "Set-Cookie:") {
@@ -35,16 +54,16 @@ func TestBoardLoopback(t *testing.T) {
 			}
 			msg := "name=TapeDeck&topic=j14&text=Hello"
 			post := func(n int) string {
-				return roundtrip(t, port, fmt.Sprintf("POST /forum/ HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: %d\r\nCookie: private=visitor-cookie\r\n\r\n%s", n, msg))
+				return roundtrip(t, port, fmt.Sprintf("POST /forum/ HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: %d\r\nCookie: %s\r\n\r\n%s", n, cookie, msg))
 			}
 			if !strings.Contains(post(len(msg)+10), " 400 ") {
 				t.Fatal("accepted a partial body")
 			}
-			if s := post(len(msg)); !strings.Contains(s, " 303 ") || !strings.Contains(s, "Set-Cookie: jj99") || !strings.Contains(s, "Location: /forum/?topic=j14#latest") {
+			if s := post(len(msg)); !strings.Contains(s, " 303 ") || !strings.Contains(s, "Location: /forum/?topic=j14#latest") {
 				t.Fatal(s)
 			}
 			get("/forum/?game=Red&flap=8")
-			posts, reveals := 0, 0
+			posts, reveals, invites, opens := 0, 0, 0, 0
 			for _, e := range readLog(t, path) {
 				if e.Headers["cookie"] != "" {
 					t.Fatal("cookie retained in event")
@@ -52,11 +71,17 @@ func TestBoardLoopback(t *testing.T) {
 				if e.Event == "BOARD_POST" && e.Board != nil && e.Board.Text == "Hello" {
 					posts++
 				}
+				if e.Event == "BOARD_INVITE" && e.Data == "trail" {
+					invites++
+				}
+				if e.Event == "BOARD_OPEN" {
+					opens++
+				}
 				if e.Event == "HONEYTOKEN" && e.Note == "web-club:fortune" {
 					reveals++
 				}
 			}
-			if posts != 1 || reveals != 1 {
+			if posts != 1 || reveals != 1 || invites != 1 || opens != 1 {
 				t.Fatal(posts, reveals)
 			}
 		})

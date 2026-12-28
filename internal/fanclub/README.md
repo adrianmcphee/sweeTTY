@@ -14,3 +14,18 @@ The date on the board is fictional local time. Sensor events keep their actual
 UTC timestamps. A member can answer once per topic after 45 seconds. Reading
 the page renders that answer from the visitor's private thread. There is no
 background task, remote service or operator event for the invented reply.
+
+## Invitations
+
+The listener issues a private progress cookie on a backup card GET. Only the
+server records progress. Each of four steps has several paths or editions.
+Repeated visits to one step count once. The browser earns the invitation by
+reading the four HTML cards in order, or by visiting at least three distinct
+steps with at least two minutes between the first and a subsequent card GET.
+The second route also works with text responses and a cookie jar.
+
+The invitation rotates the cookie. The browser can open the board for up to
+one hour on the same listener and IP. A new source or browser must qualify
+independently. The 2,048 pending trails are separate from the 512 admitted
+readers. The invitation is a narrative device. Software can follow the same
+links, and these events prove no identity or intent.

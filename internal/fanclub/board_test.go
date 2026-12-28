@@ -13,22 +13,40 @@ func submit(body string) Request {
 	return Request{IP: "192.0.2.1", Method: "POST", Target: "/forum/", ContentType: "application/x-www-form-urlencoded; charset=UTF-8", Body: body}
 }
 
+func inviteReader(t *testing.T, b *Board) string {
+	t.Helper()
+	v := Visit{IP: "192.0.2.1", Document: true}
+	for i := 1; i <= 4; i++ {
+		got := b.Visit(v, i, time.Now())
+		if got.Allowed != (i == 4) {
+			t.Fatal(i)
+		}
+		if got.Cookie != "" {
+			c, err := http.ParseSetCookie(got.Cookie)
+			if err != nil || !c.HttpOnly || c.Path != "/" || c.MaxAge != 3600 || c.SameSite != http.SameSiteStrictMode {
+				t.Fatal(got.Cookie)
+			}
+			v.Cookie = c.Name + "=" + c.Value
+		}
+	}
+	return v.Cookie
+}
+
 func TestPrivateThreadAndRewards(t *testing.T) {
 	var b Board
 	q := submit("name=Tape98&text=" + url.QueryEscape("<b>hi</b>\r\n\u202ehello") + "&room=Magazines+%26+posters&title=Double+prints")
+	q.Cookie = inviteReader(t, &b)
 	res := b.Handle(q)
-	c, err := http.ParseSetCookie(res.Cookie)
-	if err != nil || !c.HttpOnly || c.Path != "/forum/" || c.SameSite != http.SameSiteStrictMode || res.Location != "/forum/?topic=post1#latest" || res.Action == nil || res.Action.Kind != "Topic" || strings.ContainsAny(res.Action.Text, "\r\n\u202e") {
-		t.Fatalf("%+v %v", res, err)
+	if res.Location != "/forum/?topic=post1#latest" || res.Action == nil || res.Action.Kind != "Topic" || strings.ContainsAny(res.Action.Text, "\r\n\u202e") {
+		t.Fatalf("%+v", res)
 	}
-	q.Cookie = c.Name + "=" + c.Value
 	get := Request{Method: "GET", Target: "/forum/?topic=post1", Cookie: q.Cookie, IP: q.IP}
 	page := b.Handle(get)
 	if page.Code != 200 || strings.Contains(page.Body, "<b>hi") || !strings.Contains(page.Body, "&lt;b&gt;hi") || !strings.Contains(page.Body, "?pass") {
 		t.Fatal("missing or unsafe private post")
 	}
 	for _, other := range []Request{{Method: "GET", Target: get.Target, IP: q.IP}, {Method: "GET", Target: get.Target, Cookie: q.Cookie, IP: "192.0.2.2"}, {Method: "GET", Target: get.Target, Cookie: q.Cookie, IP: q.IP, Preview: true}} {
-		if b.Handle(other).Code != 404 {
+		if code := b.Handle(other).Code; code != 0 && code != 404 {
 			t.Fatal("post crossed an isolation boundary")
 		}
 	}
@@ -50,7 +68,7 @@ func TestPrivateThreadAndRewards(t *testing.T) {
 	if b.Handle(get).Reveal != "photo" {
 		t.Fatal("missing reward")
 	}
-	b.readers[c.Value].Expires = time.Now().Add(-1)
+	b.readers[b.key(q.Cookie)].Expires = time.Now().Add(-1)
 	if b.Handle(get).Reveal != "" || len(b.readers) > 0 {
 		t.Fatal("expired state")
 	}
@@ -58,12 +76,16 @@ func TestPrivateThreadAndRewards(t *testing.T) {
 
 func TestBoardLimitsAndVotes(t *testing.T) {
 	var b Board
+	cookie := inviteReader(t, &b)
 	for _, body := range []string{"vote=No", "vote=Blue+shades&name=Anne", "vote=Blue+shades&vote=Blue+shades", "bad=%ff", "name=alex&text=Hello&topic=unknown", "name=lindsJT&text=a&topic=trade", "name=alex&text=" + strings.Repeat("x", 481) + "&topic=trade", strings.Repeat("x", 4097)} {
-		if r := b.Handle(submit(body)); r.Code < 400 || r.Action != nil || r.Cookie != "" {
+		bad := submit(body)
+		bad.Cookie = cookie
+		if r := b.Handle(bad); r.Code < 400 || r.Action != nil {
 			t.Fatalf("accepted invalid form: %+v", r)
 		}
 	}
 	q := submit("vote=Blue+shades")
+	q.Cookie = cookie
 	q.Site = "cross-site"
 	if b.Handle(q).Code != 403 {
 		t.Fatal("cross site")
@@ -75,15 +97,15 @@ func TestBoardLimitsAndVotes(t *testing.T) {
 	}
 	q.Preview = false
 	q.ContentType = "text/plain"
-	if b.Handle(q).Code != 415 || len(b.readers) > 0 {
-		t.Fatal("allocated state for invalid requests")
+	if b.Handle(q).Code != 415 || len(b.readers[b.key(cookie)].Posts) > 0 {
+		t.Fatal("accepted an invalid request")
 	}
 	q.ContentType = "application/x-www-form-urlencoded"
 	first := b.Handle(q)
 	if first.Action == nil || first.Action.Kind != "Vote" {
 		t.Fatal("vote ignored")
 	}
-	q.Cookie, _, _ = strings.Cut(first.Cookie, ";")
+
 	var wg sync.WaitGroup
 	for range 24 {
 		wg.Go(func() {
@@ -96,9 +118,8 @@ func TestBoardLimitsAndVotes(t *testing.T) {
 	if b.votes[0] != 1 {
 		t.Fatal("incorrect tally")
 	}
-	q.Cookie = ""
 	for range maxReaders + 10 {
-		b.Handle(q)
+		q.Cookie = inviteReader(t, &b)
 	}
 	if len(b.readers) != maxReaders {
 		t.Fatal("reader cap")
@@ -118,22 +139,21 @@ func TestMagazineArchive(t *testing.T) {
 	}
 	var b Board
 	for id, claim := range map[string]string{"superteen": "15 by 21", "j14": "fingertip fortune teller", "trade": "pages 60 and 61", "starlake": "July 11"} {
-		body := b.Handle(Request{Method: "GET", Target: "/forum/?topic=" + id}).Body
+		body := b.Handle(Request{Preview: true, Method: "GET", Target: "/forum/?topic=" + id}).Body
 		if !strings.Contains(body, claim) {
 			t.Error(id)
 		}
 	}
 	q := submit("name=Tape98&text=I+got+Justin&topic=j14")
-	reply := b.Handle(q)
-	cookie, err := http.ParseSetCookie(reply.Cookie)
-	if err != nil {
-		t.Fatal(err)
+	q.Cookie = inviteReader(t, &b)
+	if b.Handle(q).Code != 303 {
+		t.Fatal("failed to reply")
 	}
-	get := Request{Method: "GET", Target: "/forum/?topic=j14", Cookie: cookie.Name + "=" + cookie.Value, IP: q.IP}
+	get := Request{Method: "GET", Target: "/forum/?topic=j14", Cookie: q.Cookie, IP: q.IP}
 	if strings.Contains(b.Handle(get).Body, "glued it shut") {
 		t.Fatal("instant answer")
 	}
-	b.readers[cookie.Value].Posts[0].Posted = time.Now().Add(-time.Minute)
+	b.readers[b.key(q.Cookie)].Posts[0].Posted = time.Now().Add(-time.Minute)
 	if p := b.Handle(get); p.Action != nil || strings.Count(p.Body, "glued it shut") != 1 {
 		t.Fatal("missing delayed member reply")
 	}

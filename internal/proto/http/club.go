@@ -18,9 +18,6 @@ func (pr *Protocol) boardResponse(r fanclub.Response) string {
 		"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
 		"Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 	}
-	if r.Cookie != "" {
-		h["Set-Cookie"] = r.Cookie
-	}
 	if r.Location != "" {
 		h["Location"] = r.Location
 	}
@@ -60,7 +57,7 @@ func (pr *Protocol) apiResponse(s *server.Session, method, path string) string {
 		case read && path == "/api/tags":
 			status, body = 200, `{"models":[{"name":"archive:1999","model":"archive:1999","size":1999000000}]}`
 		case method == "POST" && path == "/api/chat":
-			status, body = 200, `{"model":"archive:1999","message":{"role":"assistant","content":"Lindsey is away. Recording Justin on TRL. Please leave a message on the board at /forum/ on the main website."},"done":true}`
+			status, body = 200, `{"model":"archive:1999","message":{"role":"assistant","content":"Lindsey is away. Recording Justin on TRL. Try the backups on the main website when Mom gets off the phone."},"done":true}`
 			reveal = "ollama"
 		case method == "POST" && path == "/api/generate":
 			status, body = 200, `{"model":"archive:1999","response":"Your request is number 2. Justin Timberlake is number 1 for the 63rd day in a row.","done":true}`

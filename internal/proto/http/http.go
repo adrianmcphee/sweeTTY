@@ -139,9 +139,8 @@ func (pr *Protocol) Handle(s *server.Session) {
 	}
 	route := pathOnly(path)
 	isBoard := fanclub.Routes(route) && !pr.apiStyle()
-	var cookie string
-	if isBoard {
-		cookie = headers["cookie"]
+	cookie := headers["cookie"]
+	if isBoard || strings.Contains(cookie, "sid_") {
 		delete(headers, "cookie")
 	}
 	s.LogHTTPRequest(method, requestLine, path, headers)
@@ -169,7 +168,7 @@ func (pr *Protocol) Handle(s *server.Session) {
 	case pr.apiStyle():
 		resp = pr.apiResponse(s, method, route)
 	case isBoard:
-		q := fanclub.Request{Listener: s.ListenerPort(), Method: method, Target: path, Body: body, IP: s.SrcIP, Cookie: cookie, ContentType: headers["content-type"], Site: headers["sec-fetch-site"]}
+		q := fanclub.Request{Method: method, Target: path, Body: body, IP: s.SrcIP, Cookie: cookie, ContentType: headers["content-type"], Site: headers["sec-fetch-site"]}
 		if method == "POST" && (len(body) != atoiSafe(headers["content-length"]) || headers["transfer-encoding"] != "") {
 			q.Body = ""
 		}
@@ -180,9 +179,22 @@ func (pr *Protocol) Handle(s *server.Session) {
 		if method == "GET" && result.Reveal != "" {
 			s.LogHoneytoken("web-club:"+result.Reveal, "Just Justin")
 		}
-		resp = pr.boardResponse(result)
-	default:
-		resp, delay = pr.respondAs(s, method, path, body, plain)
+		if result.Opened {
+			s.LogRaw("BOARD_OPEN", "index")
+		}
+		if result.Code != 0 {
+			resp = pr.boardResponse(result)
+		}
+	}
+	if resp == "" {
+		// Document navigation is a hint. Never classify a client as human by its user agent.
+		dest := headers["sec-fetch-dest"]
+		doc := !plain && strings.Contains(headers["accept"], "text/html") && (dest == "" || dest == "document")
+		visit := fanclub.Visit{IP: s.SrcIP, Cookie: cookie, Document: doc}
+		if headers["sec-fetch-site"] == "cross-site" || headers["purpose"] == "prefetch" || headers["sec-purpose"] == "prefetch" {
+			visit = fanclub.Visit{}
+		}
+		resp, delay = pr.respondAs(s, method, path, body, plain, visit)
 	}
 	if method == "HEAD" {
 		resp = headersOnly(resp)
@@ -379,10 +391,10 @@ func withHeader(base map[string]string, key, value string) map[string]string {
 // respond routes a request to the active style and returns the full response
 // plus the latency to apply before sending it.
 func (pr *Protocol) respond(s *server.Session, method, path, body string) (string, time.Duration) {
-	return pr.respondAs(s, method, path, body, false)
+	return pr.respondAs(s, method, path, body, false, fanclub.Visit{})
 }
 
-func (pr *Protocol) respondAs(s *server.Session, method, path, body string, plain bool) (string, time.Duration) {
+func (pr *Protocol) respondAs(s *server.Session, method, path, body string, plain bool, visit fanclub.Visit) (string, time.Duration) {
 	// A recognised RCE is routed through the inert shell (capturing its C2 and
 	// commands) before the per-stack responder, since these exploits target every
 	// stack, not just the one this instance advertises.
@@ -390,10 +402,7 @@ func (pr *Protocol) respondAs(s *server.Session, method, path, body string, plai
 		return resp, delay
 	}
 	route := pathOnly(path)
-	if route == "/robots.txt" && (method == "GET" || method == "HEAD") && pr.style != "wordpress" {
-		return pr.boardResponse(fanclub.Response{Code: 200, Type: "text/plain; charset=utf-8", Body: "User-agent: *\nDisallow: /forum/\n"}), 0
-	}
-	if resp, ok := pr.backup(s, method, route, plain); ok {
+	if resp, ok := pr.backup(s, method, route, plain, visit); ok {
 		// One bounded disk wait per backup. No delay on probes or breadcrumbs.
 		if method == "GET" && route != "/.env" {
 			return resp, 650 * time.Millisecond
@@ -712,8 +721,7 @@ func wpFrontPage(p *persona.Persona) string {
 <main id="main" class="site-main">
 <article class="post-1 post type-post status-publish">
 <h2 class="entry-title"><a href="/?p=1" rel="bookmark">Hello world!</a></h2>
-<div class="entry-content"><p>Welcome to WordPress. This is your first post. Edit or delete it, then start writing!</p>
-<p><a href="/forum/">Old message board</a></p></div>
+<div class="entry-content"><p>Welcome to WordPress. This is your first post. Edit or delete it, then start writing!</p></div>
 </article>
 </main>
 <footer class="site-footer"><p>Proudly powered by <a href="https://wordpress.org/">WordPress</a></p></footer>
@@ -778,7 +786,7 @@ func wpReadme(p *persona.Persona) string {
 }
 
 func wpRobots() string {
-	return "User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\nDisallow: /forum/\n"
+	return "User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php\n"
 }
 
 // apache501Body is Apache's default 501 page, captured from httpd:2.4, with the

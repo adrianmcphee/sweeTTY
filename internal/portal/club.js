@@ -9,6 +9,7 @@ function loadClub(){
   }).then(function(data){
     if(seq!==clubSeq)return;
     clubData=data;
+    setNum('club_invites','Invitations · '+data.trail+' after the four cards · '+data.return+' after a longer visit · '+data.opened+' opened the board');
     setNum('club_totals',quantity(data.topics,'topic')+' · '+data.replies+' '+(data.replies===1?'reply':'replies')+' · '+quantity(data.votes,'vote'));
     renderClub();
   }).catch(function(){if(seq===clubSeq)setNum('club_totals','Unable to refresh the board.');});
@@ -30,7 +31,7 @@ function renderClub(){
     if(a.text)post.appendChild(el('p',null,a.text));
     list.appendChild(post);
   });
-  if(!list.childElementCount)list.appendChild(el('p','empty',recent.length?'No matching activity in the latest 48 entries.':'Waiting for the first visitor. Preview the board to read the members’ stories.'));
+  if(!list.childElementCount)list.appendChild(el('p','empty',recent.length?'No matching activity in the latest 48 entries.':'No posts or votes yet. Visitors can find an invitation by following all four cards from /.env.bak in one browser.'));
   clubFeed.replaceChildren(list);
 }
 

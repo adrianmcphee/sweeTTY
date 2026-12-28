@@ -150,6 +150,8 @@ Every event is one JSON object on its own line in `log_file`. A compact human su
 | `DOWNLOAD_ATTEMPT` | `wget`/`curl`/interpreter pull of a remote payload |
 | `EXEC_ATTEMPT` | Piped-to-shell or remote-code execution attempt |
 | `HTTP_REQUEST` / `HTTP_POST` | HTTP request line, headers, and body |
+| `BOARD_INVITE` | Invitation earned by following the cards or returning over time |
+| `BOARD_OPEN` | First board index visit with that invitation |
 | `BOARD_POST` | Accepted fan club topic, reply or poll vote with structured fields |
 | `HONEYTOKEN` | A planted bait was triggered (the fake vault, or an image viewer on a bait file) |
 
@@ -171,7 +173,7 @@ Across HTTP profiles, `/.env` hints at a backup. Justin Timberlake’s backstage
 
 ### Just Justin
 
-The WordPress homepage and the standard web listeners’ `robots.txt` point to `/forum/`. The board is set on November 20, 1999. Its [32 fictional members](internal/fanclub/README.md) compare concert photos, swap old magazine posters and share Meg’s homemade fortune teller in the J-14 thread. The first message earns a printable fan pass. The third unlocks Lindsey’s exclusive photo.
+Follow the links from `/.env.bak` through the four cards in a single browser. The fourth card reveals **Old message board**. Another route is to visit at least three distinct card steps over at least two minutes in one cookie session. Invitations are per listener, browser and source IP. Until then, `/forum/` and its aliases get the normal response for an unknown path. These signals measure engagement. They cannot distinguish people from software. The board is set on November 20, 1999. Its [32 fictional members](internal/fanclub/README.md) compare concert photos, swap old magazine posters and share Meg’s homemade fortune teller in the J-14 thread. The first message earns a printable fan pass. The third unlocks Lindsey’s exclusive photo.
 
 Only the original browser cookie and source IP together can see a visitor’s additions on that listener. One reader can post 16 messages and cast one vote. Access expires after an hour, on eviction at 512 readers or on restart. Readers share only poll totals. The poll is for fun, and clearing cookies can change the tally. The private operator log and recordings can retain submitted content beyond that hour. Treat both as sensitive. The board is plain HTTP and offers no confidentiality on the wire.
 
@@ -182,7 +184,7 @@ The portal binds **loopback** (default `127.0.0.1:8888`). Open `http://localhost
 Through the tunnel you get:
 
 - A **live feed** of events streamed over Server-Sent Events, colour-coded by type, with stat cards for sessions, unique sources, download attempts, and bait tripped. **Highlights** selects accepted logins, shell commands, web posts, payloads and reveals. Use **Follow** on a row to isolate an address across ports. **Pause** freezes the visible feed and mutes notifications while collection continues. Search covers the recent buffer of up to 2,000 events. The feed shows the newest 300 matches.
-- **Fan club** shows totals, the latest 48 visitor actions, search, source history and replay. **Preview 1999 board** opens a read-only copy with no visitor data or telemetry. Fictional replies never count as posts.
+- **Fan club** shows invitations, first opens, the latest 48 visitor actions, search, source history and replay. **Preview 1999 board** opens a read-only copy with no visitor data or telemetry. Fictional replies never count as posts.
 - **Recon** groups requests by likely web product. Ordinary requests can match. The counts do not establish an exploit or compromise.
 - **Justin’s Top 10** ranks completed sessions for today or yesterday by UTC end time. Each chart gives an IP one slot. Sessions with more distinct actions rank higher, then a fan club message, a JT reveal, more commands (up to nine), and a later finish. The JT, commands and payload charts rank independently. Scans and logins alone do not qualify. Up to four labels describe known command verbs without showing arguments. Select an IP for its history. **Refresh** updates the order.
 - **Play highlight** starts just before the first JT reveal, dropper, execution attempt, download attempt or command, in that priority order. Select an action to jump to it. **Next pick** skips sessions without a recording. The chart uses the current log. A session needs a recorded start and end to qualify. The live tracker retains up to 4,096 open sessions.
