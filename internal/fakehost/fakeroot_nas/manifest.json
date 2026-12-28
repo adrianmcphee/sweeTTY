@@ -11,7 +11,7 @@
   "dirs": [
     {"path": "/srv"}, {"path": "/srv/backups", "uname": "backup", "gname": "backup"},
     {"path": "/mnt"}, {"path": "/mnt/storage"}, {"path": "/home"}, {"path": "/home/admin"},
-    {"path": "/var"}, {"path": "/var/log"}, {"path": "/etc"}, {"path": "/root", "mode": "0700"},
+    {"path": "/var"}, {"path": "/var/log"}, {"path": "/var/mail"}, {"path": "/etc"}, {"path": "/root", "mode": "0700"},
     {"path": "/usr"}, {"path": "/usr/bin"}, {"path": "/tmp", "mode": "1777"}, {"path": "/proc"},
     {"path": "/sys"}, {"path": "/dev"}, {"path": "/run"}
   ],
@@ -22,7 +22,7 @@
   "binaries": [
     {"dir": "/usr/bin", "size": 35112, "names": [
       "bash", "sh", "ls", "cat", "cp", "mv", "rm", "find", "file", "stat", "head", "tail",
-      "scp", "ssh", "sftp", "wget", "curl", "tar", "gzip", "df", "du", "mount", "ps", "id",
+      "scp", "ssh", "telnet", "sftp", "wget", "curl", "tar", "gzip", "df", "du", "mount", "ps", "id",
       "whoami", "hostname", "uname", "grep", "echo", "mysql", "rsync"
     ]}
   ]

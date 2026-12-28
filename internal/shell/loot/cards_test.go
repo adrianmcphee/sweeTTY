@@ -28,12 +28,12 @@ func TestCardCatalog(t *testing.T) {
 			t.Fatal("invalid step")
 		}
 		editions[c.Step-1]++
-		if c.Step == 4 {
-			if c.Next != "" || strings.Contains(c.HTML, "href=") {
-				t.Fatal("final card must end the trail")
-			}
-		} else if next := Lookup(c.Next); next == nil || next.Step != c.Step+1 || !strings.Contains(c.Plain, c.Next) {
-			t.Fatalf("broken link in %s", c.Name)
+		next := Lookup(c.Next)
+		if next == nil || next.Step != c.Step%4+1 || (c.Back != next.Back) != (c.Step == 4) || !strings.Contains(c.Plain, c.Next) || !strings.Contains(c.HTML, `href="`+c.Next+`"`) {
+			t.Fatalf("broken tape link in %s", c.Name)
+		}
+		if strings.Contains(c.HTML, "/guestbook") || !strings.Contains(c.InvitedHTML, "/guestbook") {
+			t.Fatal("wrong guestbook variant")
 		}
 	}
 	if editions != [4]int{2, 2, 2, 2} {

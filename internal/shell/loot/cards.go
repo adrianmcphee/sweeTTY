@@ -14,6 +14,7 @@ var CardCSS string
 // An edition has one step in the four-card set. Alternate filenames can
 // change the joke without increasing the number of steps a source has seen.
 type Card struct {
+	Back                                    bool
 	Step                                    int
 	Name, Question, Answer, Caption, Status string
 	Alt, File, Next, Link                   string
@@ -32,19 +33,19 @@ var cards = []Card{
 		Alt: "A close-up of Justin’s frosted curls", File: "jt6.jpg", Next: "/remote.bak", Link: "Request remote control",
 		Paths: []string{"/backup.zip", "/backup.tar.gz", "/site.zip", "/www.zip", "/backup.tgz"}},
 	{Step: 4, Name: "Control", Question: "Remote control granted.", Answer: "You’re the little one.", Caption: "JUSTIN HAS THE STRINGS", Status: "SESSION OWNER · JUSTIN",
-		Alt: "Justin holding the strings of a miniature Justin puppet", File: "jt5.jpg",
+		Alt: "Justin holding the strings of a miniature Justin puppet", File: "jt5.jpg", Next: "/.env.save", Link: "Flip tape",
 		Paths: []string{"/remote.bak"}},
-	{Step: 1, Name: "Curl", Question: "You requested one curl.", Answer: "Justin sent the whole head.", Caption: "AIM · AWAY", Status: "56K · MODEM BUSY",
-		Alt: "Justin’s frosted curls", File: "jt6.jpg", Next: "/backup.sql", Link: "View highlights",
+	{Back: true, Step: 1, Name: "Curl", Question: "You requested one curl.", Answer: "Justin sent the whole head.", Caption: "AIM · AWAY", Status: "56K · MODEM BUSY",
+		Alt: "Justin’s frosted curls", File: "jt6.jpg", Next: "/backup.sql.gz", Link: "Check the roots",
 		Paths: []string{"/.env.save", "/.env.orig", "/.env.local.bak", "/backup/.env.bak"}},
-	{Step: 2, Name: "Blond", Question: "SELECT natural_blond FROM justin;", Answer: "FALSE.", Caption: "FROSTED SINCE ’99", Status: "SOURCE · HIS ROOTS",
-		Alt: "Justin with frosted tips and blue sunglasses", File: "jt3.jpg", Next: "/backup.zip", Link: "Download uncompressed",
+	{Back: true, Step: 2, Name: "Blond", Question: "SELECT natural_blond FROM justin;", Answer: "FALSE.", Caption: "FROSTED SINCE ’99", Status: "SOURCE · HIS ROOTS",
+		Alt: "Justin with frosted tips and blue sunglasses", File: "jt3.jpg", Next: "/photos.zip", Link: "Load next pic",
 		Paths: []string{"/backup.sql.gz", "/db.sql.gz", "/database.sql.gz", "/dump.sql.gz"}},
-	{Step: 3, Name: "Dial-up", Question: "Downloading Justin at 56K.", Answer: "Six minutes in. Still on his hair.", Caption: "JUSTIN_1999.JPG", Status: "MOM, HANG UP!",
-		Alt: "A close-up of Justin’s frosted curls", File: "jt6.jpg", Next: "/remote.bak", Link: "Request remote control",
+	{Back: true, Step: 3, Name: "Dial-up", Question: "Downloading Justin at 56K.", Answer: "Six minutes in. Still on his hair.", Caption: "JUSTIN_1999.JPG", Status: "MOM, HANG UP!",
+		Alt: "A close-up of Justin’s frosted curls", File: "jt6.jpg", Next: "/.env.old", Link: "Retry",
 		Paths: []string{"/site.tar.gz", "/www.tar.gz", "/images.zip", "/photos.zip", "/public_html.zip"}},
-	{Step: 4, Name: "Tips", Question: "Root access denied.", Answer: "Justin only shares the tips.", Caption: "NO ROOTS SHOWING", Status: "LAST SEEN · 1998",
-		Alt: "Justin with bleached tips in a yellow vest", File: "jt4.jpg",
+	{Back: true, Step: 4, Name: "Tips", Question: "Root access denied.", Answer: "Justin only shares the tips.", Caption: "NO ROOTS SHOWING", Status: "LAST SEEN · 1998",
+		Alt: "Justin with bleached tips in a yellow vest", File: "jt4.jpg", Next: "/.env.bak", Link: "Rewind",
 		Paths: []string{"/.env.old", "/.env~", "/wp-config.php.bak", "/wp-config.php.old"}},
 }
 
@@ -60,10 +61,10 @@ func init() {
 		src := "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(photos[c.File])
 		c.HTML = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Justin Timberlake • " + c.Answer + "</title>" +
 			"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{margin:0}body .jtstage{min-height:100svh}" + CardCSS + "</style>" + c.face(src, true)
-		c.InvitedHTML = strings.Replace(c.HTML, "<footer>", `<a class="jtnext" href="/forum/">Old message board &rsaquo;</a><footer>`, 1)
+		c.InvitedHTML = strings.Replace(c.HTML, "<footer><span>JT FAN CLUB</span>", `<footer><a style="color:inherit" href="/guestbook">~* Linds *~</a>`, 1)
 		c.Plain = fmt.Sprintf("JT FAN CLUB   /   CARD %02d OF 04\nJustin Timberlake   *   %s\n\n%s\n%s\n\n%s\n", c.Step, c.Caption, c.Question, c.Answer, c.Status)
 		if c.Next != "" {
-			c.Plain += c.Link + "  >  " + c.Next + "\n"
+			c.Plain += c.Link + "  ::  " + c.Next + "\n"
 		}
 		for _, path := range c.Paths {
 			byPath[path] = c

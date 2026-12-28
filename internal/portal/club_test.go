@@ -81,9 +81,22 @@ func TestProductHints(t *testing.T) {
 
 func TestInvitationCounts(t *testing.T) {
 	p := newTestPortal(t)
-	appendLog(t, p, `{"event":"BOARD_INVITE","data":"trail"}`, `{"event":"BOARD_INVITE","data":"return"}`, `{"event":"BOARD_OPEN","data":"index"}`)
+	appendLog(t, p, `{"event":"BOARD_INVITE","data":"trail"}`, `{"event":"BOARD_INVITE","data":"return"}`, `{"event":"BOARD_OPEN","data":"index"}`, `{"event":"BOARD_INVITE","data":"terminal"}`, `{"event":"BOARD_OPEN","data":"terminal"}`)
 	var got clubProj
-	if err := json.Unmarshal([]byte(storeGet(t, p, "/dashboard/fanclub")), &got); err != nil || got.Trail != 1 || got.Return != 1 || got.Opened != 1 || got.total() != 0 || len(got.Recent) != 0 {
+	if err := json.Unmarshal([]byte(storeGet(t, p, "/dashboard/fanclub")), &got); err != nil || got.Trail != 1 || got.Return != 1 || got.Terminal != 1 || got.Opened != 2 || got.total() != 0 || len(got.Recent) != 0 {
 		t.Fatal(got, err)
+	}
+}
+
+func TestClubTerminalSource(t *testing.T) {
+	var c clubProj
+	for _, proto := range []string{"telnet", "ssh", "http"} {
+		c.fold(event.Entry{Event: "BOARD_POST", Protocol: proto, Board: &event.BoardAction{Kind: "Reply"}})
+		if c.Recent[len(c.Recent)-1].Protocol != proto {
+			t.Fatal("missing source", proto)
+		}
+	}
+	if c.Replies != 3 || c.Terminal != 0 {
+		t.Fatal("counted an invitation for a post")
 	}
 }

@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
-	"sweetty/internal/event"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"sweetty/internal/event"
 )
 
 func clubServer(t *testing.T, style string) (int, string) {
@@ -22,7 +25,18 @@ func clubServer(t *testing.T, style string) (int, string) {
 func TestBoardLoopback(t *testing.T) {
 	for _, style := range []string{"wordpress", "tomcat", "nginx-static"} {
 		t.Run(style, func(t *testing.T) {
-			port, path := clubServer(t, style)
+			path := filepath.Join(t.TempDir(), "events.log")
+			lg, err := event.New(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { lg.Close() })
+			pr := New(nil, testPersona(), style).(*Protocol)
+			var seconds atomic.Int64
+			start := time.Now()
+			pr.clock = func() time.Time { return start.Add(time.Duration(seconds.Load()) * time.Second) }
+			pr.sleep = func(time.Duration) {}
+			port := startServer(t, pr, lg)
 			cookie := ""
 			get := func(path string) string {
 				return roundtrip(t, port, "GET "+path+" HTTP/1.1\r\nHost: localhost\r\nAccept: text/html\r\nCookie: "+cookie+"\r\n\r\n")
@@ -39,14 +53,18 @@ func TestBoardLoopback(t *testing.T) {
 			if denied := roundtrip(t, port, "POST /forum/ HTTP/1.1\r\nHost: local\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 16\r\n\r\nvote=Blue+shades"); strings.Contains(denied, "303 See Other") {
 				t.Fatal("uninvited ballot")
 			}
-			for i, route := range []string{"/.env.bak", "/backup.sql", "/backup.zip", "/remote.bak"} {
+			for i, route := range []string{"/.env", "/.env.bak", "/backup.sql", "/backup.zip", "/remote.bak", "/.env.save", "/backup.sql.gz", "/photos.zip", "/.env.old"} {
+				seconds.Store(int64(i) * 20)
 				page := get(route)
-				if strings.Contains(page, "/forum/") != (i == 3) {
+				if strings.Contains(page, "/guestbook") != (i == 8) || strings.Contains(page, "/forum/") {
 					t.Fatal("wrong invite step", i)
 				}
 				if _, suffix, ok := strings.Cut(page, "Set-Cookie: "); ok {
 					cookie, _, _ = strings.Cut(suffix, ";")
 				}
+			}
+			if !strings.Contains(get("/guestbook"), "Location: /forum/") {
+				t.Fatal("missing invitation link")
 			}
 			page := get("/forum/")
 			if !strings.Contains(page, "The Just-Inn") || !strings.Contains(page, "frame-ancestors 'none'") || strings.Contains(page, "Set-Cookie:") {
@@ -112,6 +130,23 @@ func TestArchiveAPIs(t *testing.T) {
 		}
 		if count != 1 {
 			t.Fatal(tc.style, count)
+		}
+	}
+}
+
+func TestColdBackupProbes(t *testing.T) {
+	port, path := clubServer(t, "wordpress")
+	for _, extra := range []string{"Sec-Fetch-Site: cross-site", "Purpose: prefetch", "Sec-Purpose: prefetch;prerender", "Sec-Fetch-Dest: image"} {
+		for _, target := range []string{"/.env", "/.env.bak"} {
+			page := roundtrip(t, port, "GET "+target+" HTTP/1.1\r\nHost: local\r\nAccept: text/html\r\n"+extra+"\r\n\r\n")
+			if strings.Contains(page, "Set-Cookie: sid_") || strings.Contains(page, "Justin") || strings.Contains(page, "/guestbook") {
+				t.Fatal("probe received progress", extra)
+			}
+		}
+	}
+	for _, e := range readLog(t, path) {
+		if e.Event == "HONEYTOKEN" || e.Event == "BOARD_INVITE" {
+			t.Fatal("probe counted", e.Event)
 		}
 	}
 }

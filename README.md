@@ -150,8 +150,8 @@ Every event is one JSON object on its own line in `log_file`. A compact human su
 | `DOWNLOAD_ATTEMPT` | `wget`/`curl`/interpreter pull of a remote payload |
 | `EXEC_ATTEMPT` | Piped-to-shell or remote-code execution attempt |
 | `HTTP_REQUEST` / `HTTP_POST` | HTTP request line, headers, and body |
-| `BOARD_INVITE` | Invitation earned by following the cards or returning over time |
-| `BOARD_OPEN` | First board index visit with that invitation |
+| `BOARD_INVITE` | Earned web invitation or delivery of the backup console note |
+| `BOARD_OPEN` | First web index visit or first entry into the terminal board |
 | `BOARD_POST` | Accepted fan club topic, reply or poll vote with structured fields |
 | `HONEYTOKEN` | A planted bait was triggered (the fake vault, or an image viewer on a bait file) |
 
@@ -169,13 +169,17 @@ Both halves are operator-replaceable. The reveal art is the payoff: drop any num
 
 The shell history on the first host points to a recovery-codes photo. Opening the planted image in the terminal gives a colour portrait. Reading it with `base64` gives the real JPEG. The fake wallet and vault lead to the same prize.
 
-Across HTTP profiles, `/.env` hints at a backup. Justin Timberlake’s backstage backup answers “Who’s got root?” with a portrait and “It’s gonna be MAAIIII.” “View highlights” leads to the database, a ZIP and a request for remote control. Each is a different photo card. curl and Wget get a short text edition unless they ask for HTML. All links stay on the decoy. Each backup GET counts as a reveal. The breadcrumb, HEAD requests and normal health checks stay quiet. On the WordPress skin, the third login attempt opens the fake admin area. The first and third admin page views each earn their own reveal, once per tier per tracked source.
+Across HTTP profiles, `/.env` hints at a backup. Justin Timberlake’s backstage backup answers “Who’s got root?” with a portrait and “It’s gonna be MAAIIII.” “View highlights” leads to the database, a ZIP and a request for remote control. Each is a different photo card. curl and Wget get a short text edition unless they ask for HTML. All links stay on the decoy. Only a GET that serves a card counts as a reveal. A cold backup request returns a snapshot reference. The breadcrumb, HEAD requests and normal health checks stay quiet. On the WordPress skin, the third login attempt opens the fake admin area. The first and third admin page views each earn their own reveal, once per tier per tracked source.
 
 ### The Just-Inn
 
-Follow the links from `/.env.bak` through the four cards in a single browser. The fourth card reveals **Old message board**. Another route is to visit at least three distinct card steps over at least two minutes in one cookie session. Invitations are per listener, browser and source IP. Until then, `/forum/` and its aliases get the normal response for an unknown path. These signals measure engagement. They cannot distinguish people from software. The board is set on November 20, 1999. Its [32 fictional members](internal/fanclub/README.md) compare concert photos, swap old magazine posters and share Meg’s homemade fortune teller in the J-14 thread. Lindsey runs the Front Desk as Inn Keeper. Signing the guestbook counts as a reply. The first message earns a printable Room 131 key. The third unlocks Lindsey’s exclusive photo.
+**Web.** Start at `/.env` and follow its backup path. The four cards lead to a second side of the tape. A reader who spends at least 131 seconds across all eight editions with spaced visits can find Lindsey’s link in the footer. Reloading one page cannot qualify. Until then, `/forum/` and its aliases get the normal response for an unknown path. Progress belongs to one listener, browser cookie and source IP. This measures engagement. Software can follow the same path.
 
-Only the original browser cookie and source IP together can see a visitor’s additions on that listener. One reader can post 16 messages and cast one vote. Access expires after an hour, on eviction at 512 readers or on restart. Readers share only poll totals. The poll is for fun, and clearing cookies can change the tally. The private operator log and recordings can retain submitted content beyond that hour. Treat both as sensitive. The board is plain HTTP and offers no confidentiality on the wire.
+**Terminal.** In an interactive SSH or telnet session, the simulated backup host has its own route to the Inn. Opening two different original bait images in separate commands at least 20 seconds apart earns a mail notice once the interactive login is 131 seconds old. Read the mail and use the listed command inside that backup shell. Choose **M** for messages. The console is a local simulation with no socket or outbound connection. Redialing in the same backup shell keeps the conversation. Leaving that shell discards it.
+
+The board is set on November 20, 1999. Its [32 fictional members](internal/fanclub/README.md) compare concert photos, swap old magazine posters and share Meg’s homemade fortune teller in the J-14 thread. Lindsey runs the Front Desk as Inn Keeper. Signing the guestbook counts as a reply. The first message earns a printable Room 131 key. The third unlocks Lindsey’s exclusive photo.
+
+On the web, only the original browser cookie and source IP together can see a visitor’s additions on that listener. One reader can post 16 messages and cast one vote. Access expires after an hour, on eviction at 512 readers or on restart. Web readers share only poll totals. Terminal ballots stay local to the session. The poll is for fun, and clearing cookies can change the tally. The private operator log and recordings can retain submitted content beyond that hour. Treat both as sensitive. The board is plain HTTP and offers no confidentiality on the wire.
 
 ## Management portal
 
@@ -184,7 +188,7 @@ The portal binds **loopback** (default `127.0.0.1:8888`). Open `http://localhost
 Through the tunnel you get:
 
 - A **live feed** of events streamed over Server-Sent Events, colour-coded by type, with stat cards for sessions, unique sources, download attempts, and bait tripped. **Highlights** selects accepted logins, shell commands, web posts, payloads and reveals. Use **Follow** on a row to isolate an address across ports. **Pause** freezes the visible feed and mutes notifications while collection continues. Search covers the recent buffer of up to 2,000 events. The feed shows the newest 300 matches.
-- **Fan club** shows invitations, first opens, the latest 48 visitor actions, search, source history and replay. **Preview 1999 board** opens a read-only copy with no visitor data or telemetry. Fictional replies never count as posts.
+- **Fan club** shows web and terminal invitations, first opens, the latest 48 visitor actions with protocol labels, search, source history and replay. **Preview 1999 board** opens a read-only copy with no visitor data or telemetry. Fictional replies never count as posts.
 - **Recon** groups requests by likely web product. Ordinary requests can match. The counts do not establish an exploit or compromise.
 - **Justin’s Top 10** ranks completed sessions for today or yesterday by UTC end time. Each chart gives an IP one slot. Sessions with more distinct actions rank higher, then a fan club message, a JT reveal, more commands (up to nine), and a later finish. The JT, commands and payload charts rank independently. Scans and logins alone do not qualify. Up to four labels describe known command verbs without showing arguments. Select an IP for its history. **Refresh** updates the order.
 - **Play highlight** starts just before the first JT reveal, dropper, execution attempt, download attempt or command, in that priority order. Select an action to jump to it. **Next pick** skips sessions without a recording. The chart uses the current log. A session needs a recorded start and end to qualify. The live tracker retains up to 4,096 open sessions.

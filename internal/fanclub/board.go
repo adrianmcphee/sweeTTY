@@ -165,6 +165,16 @@ func (b *Board) post(q Request, r *reader, now time.Time) Response {
 			return reject(400, "Invalid field")
 		}
 	}
+	resp := r.submit(f, now)
+	if resp.Action != nil && resp.Action.Kind == "Vote" {
+		b.votes[slices.Index(choices, r.Vote)]++
+	}
+	return resp
+}
+
+// Both interfaces use the same validated, bounded private reader. Only the
+// HTTP listener aggregates its own ballots.
+func (r *reader) submit(f url.Values, now time.Time) Response {
 	a := &event.BoardAction{}
 	resp := Response{Code: 303, Location: "/forum/", Action: a}
 	if vote := f.Get("vote"); f.Has("vote") {
@@ -176,7 +186,6 @@ func (b *Board) post(q Request, r *reader, now time.Time) Response {
 			return reject(409, "Your vote is already in!")
 		}
 		r.Vote = choices[i]
-		b.votes[i]++
 		a.Kind = "Vote"
 		a.Title = r.Vote
 	} else {
@@ -282,6 +291,16 @@ type pageData struct {
 	Posts, Total                         int
 }
 
+func flaps(color string) []string {
+	switch color {
+	case "Pink", "Blue":
+		return []string{"1", "2", "5", "6"}
+	case "Red", "Green":
+		return []string{"3", "4", "7", "8"}
+	}
+	return nil
+}
+
 func render(q url.Values, r reader, votes [3]int, preview bool) Response {
 	d := pageData{Preview: preview, Members: members, Rooms: rooms, Choices: choices, Votes: votes, Posts: len(r.Posts), Vote: r.Vote, Room: q.Get("room"), Find: field(q.Get("find"), 40)}
 	if d.Posts > 0 {
@@ -290,13 +309,8 @@ func render(q url.Values, r reader, votes [3]int, preview bool) Response {
 	d.Game = q.Has("game")
 	if d.Game {
 		d.Color = q.Get("game")
-		switch d.Color {
-		case "":
-		case "Pink", "Blue":
-			d.Flaps = []string{"1", "2", "5", "6"}
-		case "Red", "Green":
-			d.Flaps = []string{"3", "4", "7", "8"}
-		default:
+		d.Flaps = flaps(d.Color)
+		if d.Color != "" && d.Flaps == nil {
 			return reject(404, "Choose a color.")
 		}
 		d.Fortune = q.Get("flap")

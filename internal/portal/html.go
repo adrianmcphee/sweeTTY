@@ -630,8 +630,8 @@ return port;
 function svcOf(e){if(!e.protocol&&!e.port)return '';return (e.protocol||'?')+(e.port?':'+publicPort(e.port):'');}
 function hms(t){return t?String(t).slice(11,19):'';}
 function summary(e){
-if(e.event==='BOARD_INVITE')return e.data==='trail'?'Board invitation · four cards in order':'Board invitation · return visit';
-if(e.event==='BOARD_OPEN')return 'Opened The Just-Inn';
+if(e.event==='BOARD_INVITE')return e.data==='terminal'?'Backup host · console note delivered':e.data==='trail'?'Board invitation · ordered set':'Board invitation · return visit';
+if(e.event==='BOARD_OPEN')return e.data==='terminal'?'Dialed into The Just-Inn':'Opened The Just-Inn';
 if(e.event==='BOARD_POST')return e.board&&e.board.kind==='Vote'?'Voted in the fan poll':'Posted at The Just-Inn';
 if(e.event==='HONEYTOKEN')return prizeLine(e.note||'')+'  ·  '+baitName(e.note||'');
 if(e.event==='CREDENTIAL')return (e.username||'user')+'  ·  '+(e.note||'login attempt');
@@ -1036,7 +1036,7 @@ function baitName(token){
 var parts=token.split(':'),name=parts.slice(1).join(':');
 if(token==='jt-reveal:wp-admin')return 'WordPress admin';
 if(token==='jt-reveal:wp-admin-backup')return 'WordPress backups';
-var kinds={'web-club':'Fan club','web-api':'Archive API','web-backup':'Web backup','loot-view':'Photo opened','loot-grab':'Photo copied','ascii-view':'Image viewer','vault':'Vault'};
+var kinds={'terminal-club':'Dial-up club','web-club':'Fan club','web-api':'Archive API','web-backup':'Web backup','loot-view':'Photo opened','loot-grab':'Photo copied','ascii-view':'Image viewer','vault':'Vault'};
 return kinds[parts[0]]&&name?kinds[parts[0]]+' · '+name:token;
 }
 function htMatch(text){return text.toLowerCase().indexOf(htSearch.value.trim().toLowerCase())!==-1;}
@@ -1605,7 +1605,8 @@ if(NOTABLE[e.event]){toast({icon:'downloads',event:e.event,title:labelOf(e.event
 // We mark it with a gold toast (a wink to turn-of-the-millennium pop), a confetti
 // burst, and an upbeat synthesized riff when sound is on.
 function prizeLine(token){
-if(token==='web-club:fortune')return 'Eight flaps. Eight Justin Timberlakes.';
+if(token==='terminal-club:photo')return 'Justin just took over the family phone line.';
+if(token==='web-club:fortune'||token==='terminal-club:fortune')return 'Eight flaps. Eight Justin Timberlakes.';
 if(token==='web-club:photo')return 'Lindsey’s thumb made the front row.';
 if(token==='web-api:ollama')return 'Justin is still number one on TRL.';
 if(token==='web-api:elasticsearch')return 'Insert disk 2 for the rest of his hair.';

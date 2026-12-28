@@ -14,18 +14,20 @@ const clubLimit = 48
 type clubPost struct {
 	event.BoardAction
 	IP       string `json:"ip"`
+	Protocol string `json:"protocol,omitempty"`
 	Session  string `json:"session"`
 	Time     string `json:"time"`
 	Recorded bool   `json:"recorded"`
 }
 type clubProj struct {
-	Trail   int        `json:"trail"`
-	Return  int        `json:"return"`
-	Opened  int        `json:"opened"`
-	Topics  int        `json:"topics"`
-	Replies int        `json:"replies"`
-	Votes   int        `json:"votes"`
-	Recent  []clubPost `json:"recent"`
+	Trail    int        `json:"trail"`
+	Return   int        `json:"return"`
+	Terminal int        `json:"terminal"`
+	Opened   int        `json:"opened"`
+	Topics   int        `json:"topics"`
+	Replies  int        `json:"replies"`
+	Votes    int        `json:"votes"`
+	Recent   []clubPost `json:"recent"`
 }
 
 func (c *clubProj) total() int { return c.Topics + c.Replies + c.Votes }
@@ -37,6 +39,8 @@ func (c *clubProj) fold(e event.Entry) {
 			c.Trail++
 		} else if e.Data == "return" {
 			c.Return++
+		} else if e.Data == "terminal" {
+			c.Terminal++
 		}
 		return
 	case "BOARD_OPEN":
@@ -59,7 +63,7 @@ func (c *clubProj) fold(e event.Entry) {
 	if len(c.Recent) == clubLimit {
 		c.Recent = slices.Delete(c.Recent, 0, 1)
 	}
-	c.Recent = append(c.Recent, clubPost{BoardAction: *e.Board, IP: srcOf(e), Session: e.Session, Time: e.Time})
+	c.Recent = append(c.Recent, clubPost{BoardAction: *e.Board, IP: srcOf(e), Protocol: e.Protocol, Session: e.Session, Time: e.Time})
 }
 
 func (p *Portal) clubActivity(w http.ResponseWriter, _ *http.Request) {

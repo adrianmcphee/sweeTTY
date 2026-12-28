@@ -16,7 +16,7 @@ import (
 )
 
 // BoardAction is one accepted interaction with the fan club. Only the
-// operator can read contributions across browser sessions.
+// operator can read contributions across sessions.
 type BoardAction struct {
 	Kind  string `json:"kind"`
 	Room  string `json:"room,omitempty"`

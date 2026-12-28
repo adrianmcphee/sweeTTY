@@ -30,19 +30,21 @@ type PivotResolver func(target string) (*Pivot, bool)
 
 // Shell is one interactive session over one host's filesystem.
 type Shell struct {
-	s         *server.Session
-	fs        *vfs.Session
-	p         *persona.Persona
-	user      string
-	style     string
-	env       map[string]string
-	last      int
-	quit      bool
-	pivot     PivotResolver
-	execDepth int       // re-entry depth for sh -c / base64-decoded commands
-	cron      string    // crontab installed this session, so crontab -l echoes what -e/<file> set
-	login     time.Time // when this session logged in, so w/who/last/ps show it live from the real source
-	hist      []string  // commands run this session, appended to ~/.bash_history for `history`
+	interactive bool
+	line        *archiveLine
+	s           *server.Session
+	fs          *vfs.Session
+	p           *persona.Persona
+	user        string
+	style       string
+	env         map[string]string
+	last        int
+	quit        bool
+	pivot       PivotResolver
+	execDepth   int       // re-entry depth for sh -c / base64-decoded commands
+	cron        string    // crontab installed this session, so crontab -l echoes what -e/<file> set
+	login       time.Time // when this session logged in, so w/who/last/ps show it live from the real source
+	hist        []string  // commands run this session, appended to ~/.bash_history for `history`
 	// capture, when non-nil, receives command output instead of the terminal, so
 	// $(...) and backticks can run a sub-command and read back its stdout.
 	capture *strings.Builder
@@ -181,6 +183,7 @@ func (sh *Shell) welcome() {
 }
 
 func (sh *Shell) loop() {
+	sh.interactive = true
 	sh.s.IdleTimeout = 10 * time.Minute
 	for !sh.quit {
 		line, ok := sh.s.Prompt(sh.prompt())
@@ -196,7 +199,13 @@ func (sh *Shell) loop() {
 		if len(sh.hist) < 5000 { // bound a very long session's in-memory history
 			sh.hist = append(sh.hist, line)
 		}
+		if sh.dial(line) {
+			continue
+		}
 		sh.runLine(line)
+		if !sh.quit {
+			sh.deliverMail(time.Now())
+		}
 	}
 }
 

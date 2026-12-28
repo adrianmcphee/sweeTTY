@@ -18,15 +18,34 @@ background task, remote service or operator event for the invented reply.
 
 ## Invitations
 
-The listener issues a private progress cookie on a backup card GET. Only the
-server records progress. Each of four steps has several paths or editions.
-Repeated visits to one step count once. The browser earns the invitation by
-reading the four HTML cards in order, or by visiting at least three distinct
-steps with at least two minutes between the first and a subsequent card GET.
-The second route also works with text responses and a cookie jar.
+The web listener starts a private cookie at the environment breadcrumb or
+the first backup GET. A direct request for a backup gets a reference to a
+different backup. The first actual card starts the clock. Each side of the
+tape has four steps. Filename aliases count as the same edition.
 
-The invitation rotates the cookie. The browser can open the board for up to
+Admission requires all eight editions and a change to step four at least
+131 seconds after the first card. Three readings must be spaced at least
+20 seconds apart, each on a different step from the previous credited read.
+Repeated requests to the current step do not advance the clock checks.
+The dashboard distinguishes readers who completed an ordered HTML set
+from other return visits. A cookie-aware text client can also qualify.
+Neither route identifies a person.
+
+Admission rotates the cookie. The reader can open the board for up to
 one hour on the same listener and IP. A new source or browser must qualify
 independently. The 2,048 pending trails are separate from the 512 admitted
-readers. The invitation is a narrative device. Software can follow the same
-links, and these events prove no identity or intent.
+readers.
+
+## Dial-up edition
+
+The backup shell delivers a console address to its own virtual mailbox
+after a sustained visit and two distinct image reads. The address is
+valid only in that shell. The terminal board uses the same conversations,
+post limits, name checks and 45-second delayed replies as the web edition.
+It accepts one local ballot. The first message earns a key and the third
+unlocks a portrait. Meg's paper fortune teller is in the J-14 thread.
+
+Opening the archive menu does not count as opening the board. The dashboard
+counts the first visit to Messages once and labels each accepted post with
+its protocol. Operator logs and recordings can retain private text after
+the visitor exits.

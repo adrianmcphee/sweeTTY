@@ -11,21 +11,26 @@ import (
 // independent limits. Only successful backup GETs can start a visit.
 const maxTrails = 2048
 
+// Room 131. Measure participation on reads, never by holding a connection.
+const MinVisit = 131 * time.Second
+
 type trail struct {
-	ip                string
-	started           time.Time
-	seen              [4]bool
-	distinct, ordered int
+	ip                                   string
+	started, firstCard, lastCredit       time.Time
+	coldStep, previous, credited, visits int
+	faces                                [2][4]bool
+	distinct, ordered                    int
+	sequence                             bool
 }
 
 type Visit struct {
-	IP, Cookie string
-	Document   bool
+	IP, Cookie           string
+	Document, Back, Head bool
 }
 
 type Invitation struct {
-	Cookie, Reason string
-	Allowed        bool
+	Cookie, Reason    string
+	ShowCard, Allowed bool
 }
 
 func (b *Board) key(raw string) string {
@@ -59,54 +64,88 @@ func (b *Board) reader(key, ip string, now time.Time) *reader {
 	return r
 }
 
+// read counts editions, not their filename aliases. A quick sweep followed
+// by an idle wait and a reload is still a quick sweep.
+func (t *trail) read(v Visit, step int, now time.Time) string {
+	side := 0
+	if v.Back {
+		side = 1
+	}
+	if !t.faces[side][step-1] {
+		t.faces[side][step-1] = true
+		t.distinct++
+	}
+	if step == t.previous {
+		return ""
+	}
+	t.previous = step
+	if t.visits == 0 {
+		t.firstCard = now
+	}
+	if step != t.credited && (t.visits == 0 || now.Sub(t.lastCredit) >= 20*time.Second) {
+		t.credited, t.lastCredit = step, now
+		t.visits++
+	}
+	switch {
+	case !v.Document:
+		t.ordered = 0
+	case step == 1:
+		t.ordered = 1
+	case step == t.ordered+1:
+		t.ordered++
+		if t.ordered == 4 {
+			t.sequence = true
+		}
+	default:
+		t.ordered = 0
+	}
+	if step != 4 || t.distinct != 8 || t.visits < 3 || now.Sub(t.firstCard) < MinVisit {
+		return ""
+	}
+	if t.sequence {
+		return "trail"
+	}
+	return "return"
+}
+
+// Step zero is the .env breadcrumb. A first backup request gets an ordinary
+// listing until this reader follows a different step. HEAD never advances it.
 func (b *Board) Visit(v Visit, step int, now time.Time) Invitation {
-	if v.IP == "" || step < 1 || step > 4 {
+	if v.IP == "" || step < 0 || step > 4 {
 		return Invitation{}
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.name == "" {
-		b.name = "sid_" + rand.Text()[:8]
-		b.trails = make(map[string]*trail)
-		b.readers = make(map[string]*reader)
-	}
 	key := b.key(v.Cookie)
 	if b.reader(key, v.IP, now) != nil {
-		return Invitation{Allowed: true}
+		return Invitation{ShowCard: step != 0, Allowed: true}
 	}
 	t := b.trails[key]
-	var out Invitation
-	if t == nil || t.ip != v.IP || !now.Before(t.started.Add(ttl)) {
+	if t == nil || t.ip != v.IP || now.Before(t.started) || !now.Before(t.started.Add(ttl)) {
+		if v.Head {
+			return Invitation{}
+		}
+		if b.name == "" {
+			b.name = "sid_" + rand.Text()[:8]
+			b.trails = make(map[string]*trail)
+			b.readers = make(map[string]*reader)
+		}
 		key = rand.Text()
-		t = &trail{ip: v.IP, started: now}
 		delete(b.trails, b.queue[b.next])
 		b.queue[b.next] = key
 		b.next = (b.next + 1) % maxTrails
-		b.trails[key] = t
-		out.Cookie = b.issue(key)
+		b.trails[key] = &trail{ip: v.IP, started: now, coldStep: step}
+		return Invitation{Cookie: b.issue(key)}
 	}
-	if !t.seen[step-1] {
-		t.seen[step-1] = true
-		t.distinct++
+	if step == 0 || t.visits == 0 && step == t.coldStep {
+		return Invitation{}
 	}
-	// A deliberate reading sequence is a useful signal, never proof of a
-	// human. Ignore duplicate reads. A skipped step breaks the sequence.
-	if v.Document && step != t.ordered {
-		switch {
-		case step == t.ordered+1:
-			t.ordered++
-		case step == 1:
-			t.ordered = 1
-		default:
-			t.ordered = 0
-		}
+	out := Invitation{ShowCard: true}
+	if v.Head {
+		return out
 	}
-	switch {
-	case t.ordered == 4:
-		out.Reason = "trail"
-	case t.distinct >= 3 && now.Sub(t.started) >= 2*time.Minute:
-		out.Reason = "return"
-	default:
+	out.Reason = t.read(v, step, now)
+	if out.Reason == "" {
 		return out
 	}
 	delete(b.trails, key)
@@ -122,5 +161,5 @@ func (b *Board) Visit(v Visit, step int, now time.Time) Invitation {
 	// Rotate on admission. A saved progress cookie never opens the board.
 	key = rand.Text()
 	b.readers[key] = &reader{IP: v.IP, Expires: now.Add(ttl)}
-	return Invitation{Cookie: b.issue(key), Allowed: true, Reason: out.Reason}
+	return Invitation{Cookie: b.issue(key), ShowCard: true, Allowed: true, Reason: out.Reason}
 }

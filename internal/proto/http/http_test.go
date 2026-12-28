@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"sweetty/internal/event"
+	"sweetty/internal/fanclub"
 	"sweetty/internal/persona"
 	"sweetty/internal/server"
 )
@@ -368,11 +369,21 @@ func TestBackupRevealAcrossProfiles(t *testing.T) {
 			pr := New(nil, testPersona(), style).(*Protocol)
 			pr.sleep = func(time.Duration) {}
 			port := startServer(t, pr, lg)
+			cookie := ""
 			request := func(method, path string) string {
-				return roundtrip(t, port, method+" "+path+" HTTP/1.1\r\nHost: local\r\n\r\n")
+				return roundtrip(t, port, method+" "+path+" HTTP/1.1\r\nHost: local\r\nCookie: "+cookie+"\r\n\r\n")
 			}
 			request("GET", "/")
-			if !strings.Contains(request("GET", "/.env"), "BACKUP_PATH=/.env.bak") {
+			for _, cold := range []string{"/.env.bak", "/backup.zip", "/remote.bak", "/.env.old"} {
+				resp := request("GET", cold)
+				if strings.Contains(resp, "Justin") || strings.Contains(resp, "Linds") || strings.Contains(resp, "/forum/") || !strings.Contains(resp, "Last snapshot") {
+					t.Fatal("cold request disclosed a card", cold)
+				}
+			}
+			start := request("GET", "/.env")
+			_, rest, _ := strings.Cut(start, "Set-Cookie: ")
+			cookie, _, _ = strings.Cut(rest, ";")
+			if cookie == "" || !strings.Contains(start, "BACKUP_PATH=/.env.bak") {
 				t.Fatal("missing breadcrumb")
 			}
 			head := request("HEAD", "/.env.bak")
@@ -427,17 +438,19 @@ func TestBackupRevealAcrossProfiles(t *testing.T) {
 
 func TestJustinBackupTrail(t *testing.T) {
 	pr := New(nil, testPersona(), "wordpress").(*Protocol)
+	v := fanclub.Visit{IP: "192.0.2.3", Document: true}
+	v.Cookie, _, _ = strings.Cut(pr.board.Visit(v, 0, time.Now()).Cookie, ";")
 	for _, item := range []struct{ route, next string }{
 		{"/.env.bak", "/backup.sql"}, {"/backup.sql", "/backup.zip"},
-		{"/backup.zip", "/remote.bak"}, {"/remote.bak", ""}, {"/.env.old", ""},
-		{"/.env.save", "/backup.sql"}, {"/.env.orig", "/backup.sql"},
+		{"/backup.zip", "/remote.bak"}, {"/remote.bak", "/.env.save"}, {"/.env.old", "/.env.bak"},
+		{"/.env.save", "/backup.sql.gz"}, {"/.env.orig", "/backup.sql.gz"},
 		{"/database.sql", "/backup.zip"}, {"/db.sql", "/backup.zip"},
 		{"/backup.tar.gz", "/remote.bak"}, {"/site.zip", "/remote.bak"},
-		{"/.env.local.bak", "/backup.sql"}, {"/photos.zip", "/remote.bak"},
-		{"/database.sql.gz", "/backup.zip"}, {"/site.tar.gz", "/remote.bak"},
-		{"/.env~", ""}, {"/wp-config.php.old", ""},
+		{"/.env.local.bak", "/backup.sql.gz"}, {"/photos.zip", "/.env.old"},
+		{"/database.sql.gz", "/photos.zip"}, {"/site.tar.gz", "/.env.old"},
+		{"/.env~", "/.env.bak"}, {"/wp-config.php.old", "/.env.bak"},
 	} {
-		resp, wait := pr.respond(nil, "GET", item.route+"?discard=this", "")
+		resp, wait := pr.respondAs(nil, "GET", item.route+"?discard=this", "", false, v)
 		if !strings.Contains(resp, "Justin Timberlake") || strings.Contains(resp, "discard") || strings.Contains(resp, "<script") ||
 			wait <= 0 || wait > time.Second {
 			t.Fatalf("unexpected page or delay for %s", item.route)
@@ -460,13 +473,16 @@ func TestBackupTerminalAndBrowser(t *testing.T) {
 	pr := New(nil, testPersona(), "wordpress").(*Protocol)
 	pr.sleep = func(time.Duration) {}
 	port := startServer(t, pr, lg)
+	start := roundtrip(t, port, "GET /.env HTTP/1.1\r\nHost: local\r\n\r\n")
+	_, rest, _ := strings.Cut(start, "Set-Cookie: ")
+	cookie, _, _ := strings.Cut(rest, ";")
 	for _, tc := range []struct {
 		ua, accept string
 		plain      bool
 	}{
 		{"curl/8.1", "*/*", true}, {"Wget/1.2", "*/*", true}, {"browser", "text/plain", true}, {"curl/8.1", "text/html", false}, {"browser", "*/*", false},
 	} {
-		req := " /remote.bak?ignored=private HTTP/1.1\r\nHost: local\r\nUser-Agent: " + tc.ua + "\r\nAccept: " + tc.accept + "\r\n\r\n"
+		req := " /remote.bak?ignored=private HTTP/1.1\r\nHost: local\r\nCookie: " + cookie + "\r\nUser-Agent: " + tc.ua + "\r\nAccept: " + tc.accept + "\r\n\r\n"
 		resp := roundtrip(t, port, "GET"+req)
 		assertContentLength(t, "/remote.bak", resp)
 		head, body, _ := strings.Cut(resp, "\r\n\r\n")

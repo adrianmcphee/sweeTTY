@@ -9,7 +9,7 @@ function loadClub(){
   }).then(function(data){
     if(seq!==clubSeq)return;
     clubData=data;
-    setNum('club_invites','Invitations · '+data.trail+' after the four cards · '+data.return+' after a longer visit · '+data.opened+' opened the board');
+    setNum('club_invites','Invitations · '+data.trail+' ordered sets · '+data.return+' other sets · '+data.terminal+' terminal · '+data.opened+' opened the board');
     setNum('club_totals',quantity(data.topics,'topic')+' · '+data.replies+' '+(data.replies===1?'reply':'replies')+' · '+quantity(data.votes,'vote'));
     renderClub();
   }).catch(function(){if(seq===clubSeq)setNum('club_totals','Unable to refresh the board.');});
@@ -21,7 +21,7 @@ function renderClub(){
     if(q&&[a.ip,a.name,a.kind,a.room,a.title,a.text].join(' ').toLowerCase().indexOf(q)<0)return;
     var post=el('article','clubpost'),meta=el('div','clubmeta'),ip=el('button','jtopen',a.ip);
     ip.onclick=function(){openIP(a.ip);};
-    meta.append(el('strong',null,a.name||'Anonymous'),el('span',null,a.kind+(a.room?' · '+a.room:'')),ip,el('time',null,a.time.slice(5,10)+' '+hms(a.time)));
+    meta.append(el('strong',null,a.name||'Anonymous'),el('span',null,(a.protocol?a.protocol.toUpperCase()+' · ':'')+a.kind+(a.room?' · '+a.room:'')),ip,el('time',null,a.time.slice(5,10)+' '+hms(a.time)));
     if(a.recorded){
       var play=el('button','jtplay fbtn','▶ Replay');
       play.onclick=function(){playCast(a.session);};
@@ -31,7 +31,7 @@ function renderClub(){
     if(a.text)post.appendChild(el('p',null,a.text));
     list.appendChild(post);
   });
-  if(!list.childElementCount)list.appendChild(el('p','empty',recent.length?'No matching activity in the latest 48 entries.':'No posts or votes yet. Visitors can find an invitation by following all four cards from /.env.bak in one browser.'));
+  if(!list.childElementCount)list.appendChild(el('p','empty',recent.length?'No matching activity in the latest 48 entries.':'No posts or votes yet. Invitations take both sides of the tape over time, or a return to the private files on the backup host.'));
   clubFeed.replaceChildren(list);
 }
 

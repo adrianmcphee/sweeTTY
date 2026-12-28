@@ -78,6 +78,7 @@ func (sh *Shell) isLootImage(abs string) bool {
 // revealForLoot records the grab as a honeytoken hit and returns the colour-ANSI
 // reveal art, LF-terminated; emit() translates newlines to CRLF on the way out.
 func (sh *Shell) revealForLoot(kind, abs, cmd string) string {
+	sh.noteImage(abs)
 	sh.s.LogHoneytoken(kind+":"+path.Base(abs), cmd)
 	art := strings.TrimRight(randomReveal(), "\n") + "\n"
 	if sh.p != nil && abs == sh.p.RecoveryImage() {
@@ -349,6 +350,9 @@ func (sh *Shell) iSSH(args []string) int {
 			// per-shell exec-depth guard.
 			nested := newShell(sh.s, piv.FS, piv.P, "root", sh.style, nil)
 			defer nested.fs.Release()
+			if sh.interactive && sh.execDepth == 1 && sh.capture == nil && !sh.s.Capturing() {
+				nested.line = &archiveLine{started: sh.login}
+			}
 			nested.welcome()
 			nested.loop()
 			return 0
@@ -656,6 +660,7 @@ func (sh *Shell) cmdBase64(args []string, stdin string) (string, int) {
 			// locally opens a picture of JT instead of any real secret. The grab is
 			// still logged as a honeytoken; the on-box paths (cat, image viewers, the
 			// vault command) keep rendering the ANSI reveal immediately.
+			sh.noteImage(abs)
 			sh.s.LogHoneytoken("loot-grab:"+path.Base(abs), "base64 "+file)
 			if img := lootImageBytes(abs); img != nil {
 				data = img
@@ -1100,6 +1105,7 @@ func (sh *Shell) iAsciiView(args []string) int {
 		sh.s.Writeln(args[0] + ": " + img + ": unrecognized image format")
 		return 1
 	}
+	sh.noteImage(sh.fs.Resolve(img))
 	sh.s.LogHoneytoken("ascii-view:"+path.Base(img), strings.Join(args, " "))
 	for _, line := range strings.Split(strings.TrimRight(randomReveal(), "\n"), "\n") {
 		sh.s.Writeln(line)

@@ -621,7 +621,7 @@ func (s *Session) LogHTTPRequest(method, request, path string, headers map[strin
 func (s *Session) LogBoard(a *event.BoardAction) {
 	e := s.ev("BOARD_POST")
 	e.Board = a
-	e.Message = "Justin Online · " + a.Kind
+	e.Message = "The Just-Inn · " + a.Kind
 	s.logger.Log(e)
 }
 

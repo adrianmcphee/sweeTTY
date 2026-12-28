@@ -17,14 +17,36 @@ func TestInvitationBoundaries(t *testing.T) {
 		}
 		return r
 	}
-	if visit(1, 0).Allowed || visit(2, time.Second).Allowed || visit(3, time.Minute).Allowed || visit(4, 119*time.Second).Allowed {
-		t.Fatal("early admission")
+	v.Head = true
+	if r := visit(1, 0); r.Cookie != "" || r.ShowCard {
+		t.Fatal("HEAD started a trail")
+	}
+	v.Head = false
+	if visit(1, 0).ShowCard || visit(1, 2*time.Second).ShowCard {
+		t.Fatal("cold card disclosed")
 	}
 	old := v.Cookie
-	if r := visit(4, 2*time.Minute); !r.Allowed || r.Reason != "return" || v.Cookie == old {
+	for i, step := range []int{2, 3, 4, 1, 2, 3, 4, 1} {
+		v.Back = i >= 4
+		if got := visit(step, 3*time.Second); got.Allowed || !got.ShowCard {
+			t.Fatal("fast sweep", i, got)
+		}
+	}
+	if visit(1, 3*time.Minute).Allowed || visit(4, 3*time.Minute).Allowed {
+		t.Fatal("idle burst earned a board")
+	}
+	if visit(2, 4*time.Minute).Allowed {
+		t.Fatal("opened before end of side")
+	}
+	v.Head = true
+	if visit(4, 5*time.Minute).Allowed {
+		t.Fatal("HEAD advanced")
+	}
+	v.Head = false
+	if r := visit(4, 5*time.Minute); !r.Allowed || r.Reason != "return" || old == v.Cookie {
 		t.Fatal(r)
 	}
-	if visit(1, 3*time.Minute).Reason != "" {
+	if r := visit(2, 6*time.Minute); !r.Allowed || r.Reason != "" || r.Cookie != "" {
 		t.Fatal("repeated invitation")
 	}
 	get := Request{Method: "GET", IP: v.IP, Cookie: v.Cookie, Target: "/forum/"}
@@ -36,6 +58,10 @@ func TestInvitationBoundaries(t *testing.T) {
 			t.Fatal("uninvited access")
 		}
 	}
+	var another Board
+	if another.Handle(get).Code != 0 {
+		t.Fatal("crossed listener")
+	}
 	for range maxTrails + 10 {
 		v.Cookie = ""
 		visit(1, 0)
@@ -43,25 +69,37 @@ func TestInvitationBoundaries(t *testing.T) {
 	if len(b.trails) > maxTrails || b.Handle(get).Code != 200 {
 		t.Fatal("trail pressure affected a reader")
 	}
-	if visit(1, 4*time.Minute).Allowed || visit(2, 5*time.Minute).Allowed || visit(3, 2*time.Hour).Allowed {
-		t.Fatal("duplicates or stale progress counted")
+	if r := visit(3, ttl); r.Cookie == "" || r.ShowCard {
+		t.Fatal("expired trail")
 	}
 }
 
 func TestOrderedDocuments(t *testing.T) {
-	var b Board
-	v := Visit{IP: "192.0.2.9", Document: true}
-	for i, step := range []int{4, 1, 3, 2, 4, 1, 2, 2, 3, 4} {
-		r := b.Visit(v, step, time.Now())
-		if r.Allowed != (i == 9) {
-			t.Fatal("wrong step", i)
-		}
-		if r.Cookie != "" {
-			v.Cookie, _, _ = strings.Cut(r.Cookie, ";")
-		}
-	}
-	var another Board
-	if another.Handle(Request{Method: "GET", IP: v.IP, Cookie: v.Cookie, Target: "/forum/"}).Code != 0 {
-		t.Fatal("crossed listener")
+	for _, tc := range []struct {
+		name        string
+		elapsed     time.Duration
+		back, allow bool
+	}{
+		{"just early", MinVisit - time.Nanosecond, true, false},
+		{"two plays of side A", MinVisit, false, false},
+		{"full tape", MinVisit, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var b Board
+			now := time.Now()
+			v := Visit{IP: "192.0.2.9", Document: true}
+			v.Cookie, _, _ = strings.Cut(b.Visit(v, 0, now).Cookie, ";")
+			for i, step := range []int{1, 2, 3, 4, 1, 2, 3, 4} {
+				v.Back = i >= 4 && tc.back
+				at := now.Add(time.Duration(i) * 15 * time.Second)
+				if i == 7 {
+					at = now.Add(tc.elapsed)
+				}
+				r := b.Visit(v, step, at)
+				if r.Allowed != (i == 7 && tc.allow) || r.Allowed != (r.Reason == "trail") {
+					t.Fatal(i, r)
+				}
+			}
+		})
 	}
 }

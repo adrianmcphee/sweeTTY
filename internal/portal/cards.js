@@ -8,7 +8,7 @@ document.querySelectorAll('template.jtprint').forEach(function(t){
   t.dataset.paths.split(' ').forEach(function(path){byToken.set('web-backup:'+path,card);});
   byDigest.set(t.dataset.digest,card);
   var invited=card.face.cloneNode(true);
-  invited.querySelector('footer').before(el('span','jtnext','Old message board ›'));
+  invited.querySelector('footer span').textContent='~* Linds *~';
   byDigest.set(t.dataset.invited,{face:invited});
 });
 

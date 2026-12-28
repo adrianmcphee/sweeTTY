@@ -25,7 +25,7 @@ type guardCase struct {
 // enumeration test below fails the build if a new one is added without a guard
 // entry. proto/* is checked separately and dynamically, so it is not repeated here.
 var attackerReachable = []string{
-	"shell", "vfs", "fakehost", "server", "proxyproto",
+	"shell", "shell/loot", "fanclub", "vfs", "fakehost", "server", "proxyproto",
 	"event", "record", "util", "persona",
 }
 
@@ -34,6 +34,8 @@ var attackerReachable = []string{
 // past it.
 func guardCases() []guardCase {
 	return []guardCase{
+		{"fanclub", []string{"os", "os/exec", "os/signal", "net", "net/http", "syscall"}},
+		{"shell/loot", []string{"os", "os/exec", "os/signal", "net", "net/http", "syscall"}},
 		{"shell", []string{"os", "os/exec", "os/signal", "net", "net/http", "syscall"}},
 		{"vfs", []string{"os", "os/exec", "net", "net/http", "syscall"}},
 		{"fakehost", []string{"os", "os/exec", "net", "net/http", "syscall"}},

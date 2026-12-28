@@ -33,7 +33,7 @@ func TestNoOutboundDialCalls(t *testing.T) {
 	// haproxy is deliberately excluded: it is the management-plane hapwatch helper,
 	// not an attacker-input handler, and dials the local HAProxy admin unix socket.
 	for _, pkg := range []string{
-		"shell", "vfs", "fakehost", "server", "proxyproto", "portal", "event", "record", "persona",
+		"shell", "shell/loot", "fanclub", "vfs", "fakehost", "server", "proxyproto", "portal", "event", "record", "persona",
 		"proto/telnet", "proto/ssh", "proto/http", "proto/https", "proto/ftp", "proto/adb", "proto/mysql", "proto/redis", "proto/docker",
 	} {
 		scanForOutboundCalls(t, filepath.Join(internal, filepath.FromSlash(pkg)), pkg)

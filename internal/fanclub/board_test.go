@@ -16,9 +16,11 @@ func submit(body string) Request {
 func inviteReader(t *testing.T, b *Board) string {
 	t.Helper()
 	v := Visit{IP: "192.0.2.1", Document: true}
-	for i := 1; i <= 4; i++ {
-		got := b.Visit(v, i, time.Now())
-		if got.Allowed != (i == 4) {
+	now := time.Now().Add(-160 * time.Second)
+	for i, step := range []int{0, 1, 2, 3, 4, 1, 2, 3, 4} {
+		v.Back = i > 4
+		got := b.Visit(v, step, now.Add(time.Duration(i)*20*time.Second))
+		if got.Allowed != (i == 8) {
 			t.Fatal(i)
 		}
 		if got.Cookie != "" {

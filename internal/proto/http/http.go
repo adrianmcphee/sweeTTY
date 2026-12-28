@@ -60,6 +60,7 @@ const httpDate = "Mon, 02 Jan 2006 15:04:05 GMT"
 // source, indirected so tests can run without the per-route delays.
 type Protocol struct {
 	board   fanclub.Board
+	clock   func() time.Time
 	persona *persona.Persona
 	style   string
 	sleep   func(time.Duration)
@@ -86,6 +87,7 @@ func New(base *vfs.FS, p *persona.Persona, style string) server.Protocol {
 		persona: p,
 		style:   style,
 		sleep:   time.Sleep,
+		clock:   time.Now,
 		fs:      base,
 		wp:      make(map[string]*wpVisitor),
 	}
@@ -191,7 +193,7 @@ func (pr *Protocol) Handle(s *server.Session) {
 		dest := headers["sec-fetch-dest"]
 		doc := !plain && strings.Contains(headers["accept"], "text/html") && (dest == "" || dest == "document")
 		visit := fanclub.Visit{IP: s.SrcIP, Cookie: cookie, Document: doc}
-		if headers["sec-fetch-site"] == "cross-site" || headers["purpose"] == "prefetch" || headers["sec-purpose"] == "prefetch" {
+		if headers["sec-fetch-site"] == "cross-site" || (dest != "" && dest != "document") || strings.Contains(strings.ToLower(headers["purpose"]+" "+headers["sec-purpose"]), "prefetch") {
 			visit = fanclub.Visit{}
 		}
 		resp, delay = pr.respondAs(s, method, path, body, plain, visit)
