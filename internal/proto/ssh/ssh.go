@@ -177,7 +177,11 @@ func (pr *Protocol) Handle(s *server.Session) {
 	// Handshake done: swap the tight handshake deadline for the absolute session
 	// ceiling, so a completed connection that then goes idle (no channel, no shell
 	// request) still cannot hold the goroutine and slot open without bound.
-	raw.SetDeadline(time.Now().Add(sessionDeadline))
+	until := time.Now().Add(sessionDeadline)
+	if !s.Deadline.IsZero() && s.Deadline.Before(until) {
+		until = s.Deadline
+	}
+	raw.Established(until)
 	s.Username = sshConn.User()
 
 	go gossh.DiscardRequests(reqs)
@@ -228,6 +232,7 @@ func (pr *Protocol) serveSession(s *server.Session, nc gossh.NewChannel) {
 		pty  bool
 		cmd  string
 	}
+	display := new(term.Display)
 	start := make(chan startReq, 1)
 	go func() {
 		defer close(start)
@@ -243,10 +248,26 @@ func (pr *Protocol) serveSession(s *server.Session, nc gossh.NewChannel) {
 		for req := range reqs {
 			switch req.Type {
 			case "pty-req":
-				// Accept the PTY so the client believes it has an interactive terminal,
-				// and remember it so the shell input gets terminal cooking.
-				pty = true
-				req.Reply(true, nil)
+				var request struct {
+					Name                string
+					Columns, Rows, X, Y uint32
+					Modes               string
+				}
+				valid := !started && !pty && gossh.Unmarshal(req.Payload, &request) == nil
+				if valid {
+					display.SetType(request.Name)
+					display.Resize(request.Columns)
+					pty = true
+				}
+				req.Reply(valid, nil)
+			case "window-change":
+				valid := pty && len(req.Payload) == 16
+				if valid {
+					display.Resize(binary.BigEndian.Uint32(req.Payload))
+				}
+				if req.WantReply {
+					req.Reply(valid, nil)
+				}
 			case "env":
 				if name, val, ok := parseEnvReq(req.Payload); ok {
 					s.LogCommandNote("export "+name+"="+val, "ssh-env")
@@ -296,6 +317,7 @@ func (pr *Protocol) serveSession(s *server.Session, nc gossh.NewChannel) {
 	// An interactive shell on a PTY needs server-side line discipline (echo, Enter,
 	// erase), because the client put its terminal in raw mode and sends bare
 	// keystrokes. An exec command, or a shell with no PTY, reads the channel raw.
+	s.Display = display
 	if sr.pty && !sr.exec {
 		// An interactive PTY shell: cook input server-side (echo, backspace, Enter) and
 		// register the terminal so a password prompt can suppress echo.

@@ -104,12 +104,7 @@ func (sh *Shell) dial(line string) bool {
 			}
 			l.board.Run(sh.s, func(kind string) {
 				sh.s.LogHoneytoken("terminal-club:"+kind, "The Just-Inn")
-				if kind != "photo" {
-					return
-				}
-				sh.s.Write(sh.s.WithLineEndings(randomReveal()))
-				sh.s.Writeln("LindsJT> took 45 mins to upload!! Mom says i need to get off NOW")
-			})
+			}, randomReveal)
 		case "q", "quit", "exit":
 		default:
 			sh.s.Writeln("Select 1, 2, M or Q.")

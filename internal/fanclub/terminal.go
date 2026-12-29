@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"sweetty/internal/event"
+	"sweetty/internal/term"
 )
 
 // Terminal belongs to one interactive backup shell. Reconnecting to the
@@ -20,6 +20,7 @@ type Terminal struct {
 }
 
 type Console interface {
+	Screen() term.Screen
 	Prompt(string) (string, bool)
 	Writeln(string)
 	LogBoard(*event.BoardAction)
@@ -31,56 +32,20 @@ const (
 	normal = "\x1b[0m"
 )
 
-// All terminal escapes come from the program. Reader fields have already
-// passed field() on entry. Wrap even an unbroken word on a narrow terminal.
-func paragraph(c Console, s string) {
-	for _, line := range strings.Split(s, "\n") {
-		var buf strings.Builder
-		for _, word := range strings.Fields(line) {
-			if buf.Len() > 0 && buf.Len()+1+len(word) > 72 {
-				c.Writeln("  " + buf.String())
-				buf.Reset()
-			}
-			for len(word) > 72 {
-				n := 72
-				for !utf8.RuneStart(word[n]) {
-					n--
-				}
-				c.Writeln("  " + word[:n])
-				word = word[n:]
-			}
-			if buf.Len() > 0 {
-				buf.WriteByte(' ')
-			}
-			buf.WriteString(word)
-		}
-		c.Writeln("  " + buf.String())
-	}
-}
-
-func (t *Terminal) display(c Console, list []thread) {
+func (t *Terminal) display(c screen, list []thread) {
 	if t.topic == "" {
-		c.Writeln(blue + "  .--- The Just-Inn --- Justin Timberlake Fan Club --- 11/20/99 --." + normal)
-		c.Writeln("  |  Inn Keeper: LindsJT   *   Wake up calls are ON HOLD!!        |")
-		c.Writeln("  '---------------------------------------------------------------'")
-		for i, a := range list {
-			title := a.Title
-			if runes := []rune(title); len(runes) > 62 {
-				title = string(runes[:59]) + "..."
-			}
-			c.Writeln(fmt.Sprintf("  %s%2d%s  %s", blue, i+1, normal, title))
-		}
+		c.index(list)
 		return
 	}
 	for _, a := range list {
 		if a.ID != t.topic {
 			continue
 		}
-		c.Writeln(blue + "  >> " + a.Room + normal)
-		paragraph(c, a.Title)
+		c.wrap(blue, "  ", ">> "+a.Room)
+		c.wrap("", "  ", a.Title)
 		for _, m := range a.Messages {
-			c.Writeln(pink + "  * " + m.Name + normal + "  " + m.Date)
-			paragraph(c, m.Text)
+			c.wrap(pink, "  ", "* "+m.Name+"  "+m.Date)
+			c.wrap("", "  ", m.Text)
 			if m.Sig != "" {
 				c.Writeln("    " + m.Sig)
 			}
@@ -89,7 +54,7 @@ func (t *Terminal) display(c Console, list []thread) {
 	}
 }
 
-func (t *Terminal) compose(c Console, newTopic bool) (url.Values, bool) {
+func (t *Terminal) compose(c screen, newTopic bool) (url.Values, bool) {
 	form := url.Values{}
 	if newTopic {
 		for i, room := range rooms {
@@ -127,8 +92,8 @@ func (t *Terminal) compose(c Console, newTopic bool) (url.Values, bool) {
 	return form, true
 }
 
-func fortune(c Console, reveal func(string)) {
-	c.Writeln(pink + "  Megz99's fortune teller  *  Which guy will u marry??" + normal)
+func fortune(c screen, reveal func(string)) {
+	c.wrap(pink, "", "  Megz99's fortune teller  *  Which guy will u marry??")
 	color, ok := c.Prompt("[P]ink  [B]lue  [R]ed  [G]reen > ")
 	if !ok {
 		return
@@ -150,25 +115,26 @@ func fortune(c Console, reveal func(string)) {
 	if n == "8" {
 		c.Writeln("  JC   <<< who peeled the glue off??!!")
 	}
-	c.Writeln(pink + "  JUSTIN TIMBERLAKE!!!" + normal)
+	c.wrap(pink, "", "  JUSTIN TIMBERLAKE!!!")
 	c.Writeln("  if u got him too plz tell me what day!!")
 	reveal("fortune")
 }
 
 // Run stays in line mode. The transport controls timeouts and recording.
 // Only a successful post or ballot becomes a visitor action.
-func (t *Terminal) Run(c Console, reveal func(string)) {
+func (t *Terminal) Run(console Console, reveal func(string), colorPhoto func() string) {
 	t.topic = ""
 	show := true
 	for {
+		c := screen{console, console.Screen()}
 		list := topics(t.r)
 		if show {
 			t.display(c, list)
 		}
 		show = false
-		menu := "  # Read  [G]uestbook  [N]ew  [V]ote  [B]oard  [Q]uit"
+		menu := "  # Read  [G]uestbook  [N]ew  [V]ote  [A]rt  [B]oard  [Q]uit"
 		if t.topic != "" {
-			menu = "  [R]eply  [Enter] Reload  [B]oard  [G]uestbook  [Q]uit"
+			menu = "  [R]eply  [Enter] Reload  [B]oard  [G]uestbook  [A]rt  [Q]uit"
 		}
 		if t.topic == "j14" {
 			menu += "  [F]old"
@@ -179,16 +145,19 @@ func (t *Terminal) Run(c Console, reveal func(string)) {
 		if len(t.r.Posts) >= 3 {
 			menu += "  [P]ic"
 		}
-		c.Writeln(blue + menu + normal)
+		c.wrap(blue, "", menu)
 		line, ok := c.Prompt("Just-Inn > ")
 		if !ok {
 			return
 		}
+		c = screen{console, console.Screen()}
 		var form url.Values
 		cmd := strings.ToLower(strings.TrimSpace(line))
 		switch cmd {
 		case "q", "quit", "exit":
 			return
+		case "a":
+			c.poster(t.r.Posts)
 		case "b":
 			t.topic = ""
 			show = true
@@ -231,7 +200,7 @@ func (t *Terminal) Run(c Console, reveal func(string)) {
 				c.Writeln("Plz sign in at the guestbook!!")
 				continue
 			}
-			c.Writeln(pink + "  ~*~ THE JUST-INN   /   ROOM 131   /   " + t.r.Posts[len(t.r.Posts)-1].Msg.Name + " ~*~" + normal)
+			c.wrap(pink, "", "  ~*~ THE JUST-INN   /   ROOM 131   /   "+t.r.Posts[len(t.r.Posts)-1].Msg.Name+" ~*~")
 			c.Writeln("  Admits one to the line for wristbands for the backstage drawing.")
 			c.Writeln("  VOID IF LAMINATED. Plz print, cut out & laminate!!")
 		case "p":
@@ -240,6 +209,7 @@ func (t *Terminal) Run(c Console, reveal func(string)) {
 				continue
 			}
 			reveal("photo")
+			c.photo(colorPhoto)
 		default:
 			n, _ := strconv.Atoi(cmd)
 			if n < 1 || n > len(list) {

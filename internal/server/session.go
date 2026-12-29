@@ -8,10 +8,12 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"sweetty/internal/event"
 	"sweetty/internal/persona"
+	"sweetty/internal/term"
 	"sweetty/internal/util"
 )
 
@@ -45,6 +47,8 @@ type Session struct {
 	CmdCount   int
 	Username   string
 	lineEnding string
+	Display    *term.Display
+	skipPair   bool
 
 	IdleTimeout time.Duration
 	// Deadline is the absolute time the connection must end by, regardless of
@@ -110,31 +114,50 @@ func (s *Session) RawConn() net.Conn {
 // arrived, which includes the client's first protocol bytes whenever the client
 // raced the parse. A handshake reading the bare socket would never see those
 // bytes and would fail on a desynced first packet.
-func (s *Session) HandshakeConn() net.Conn {
+func (s *Session) HandshakeConn() *HandshakeTransport {
 	raw := s.RawConn()
 	n := s.reader.Buffered()
-	if n == 0 {
-		return raw
-	}
 	pre := make([]byte, n)
 	io.ReadFull(s.reader, pre) // only drains the buffer; cannot block or fail
-	return &replayConn{Conn: raw, pre: pre}
+	return &HandshakeTransport{Conn: raw, pre: pre}
 }
 
-// replayConn hands a handshake the bytes a pre-handshake read already buffered,
+// HandshakeTransport hands a handshake the bytes a pre-handshake read already buffered,
 // then reads from the socket as usual.
-type replayConn struct {
+type HandshakeTransport struct {
 	net.Conn
-	pre []byte
+	pre   []byte
+	until atomic.Pointer[time.Time]
 }
 
-func (c *replayConn) Read(b []byte) (int, error) {
+func (c *HandshakeTransport) Read(b []byte) (int, error) {
 	if len(c.pre) > 0 {
 		n := copy(b, c.pre)
 		c.pre = c.pre[n:]
 		return n, nil
 	}
 	return c.Conn.Read(b)
+}
+
+// Established switches from the fixed handshake deadline to the session cap.
+// The SSH mux can already be writing replies on a different goroutine.
+func (c *HandshakeTransport) Established(until time.Time) {
+	c.SetDeadline(until)
+	c.until.Store(&until)
+}
+
+// SSH echoes, resizes and keepalives bypass Session.Write. Refresh the
+// write budget at the socket so the first packet after a long pause
+// cannot inherit an expired prompt deadline and poison the SSH stream.
+func (c *HandshakeTransport) Write(p []byte) (int, error) {
+	if until := c.until.Load(); until != nil {
+		end := time.Now().Add(writeTimeout)
+		if until.Before(end) {
+			end = *until
+		}
+		c.SetWriteDeadline(end)
+	}
+	return c.Conn.Write(p)
 }
 
 // Rebind redirects every session IO helper onto rw, an SSH channel established
@@ -146,7 +169,13 @@ func (c *replayConn) Read(b []byte) (int, error) {
 // teed into the same recorder, so the cast captures what the attacker saw rather
 // than the ciphertext on the wire.
 func (s *Session) Rebind(rw io.ReadWriteCloser) {
-	var c net.Conn = &chanConn{rw: rw, base: s.RawConn()}
+	// Channels share the transport, but each has its own terminal state.
+	s.lineEnding, s.echo, s.skipPair = "", nil, false
+	base := s.RawConn()
+	if previous, ok := base.(*chanConn); ok {
+		base = previous.base
+	}
+	var c net.Conn = &chanConn{rw: rw, base: base}
 	if rc, ok := s.conn.(*recordConn); ok {
 		c = &recordConn{Conn: c, rec: rc.rec}
 	}
@@ -260,6 +289,8 @@ func (s *Session) WriteBytes(b []byte) {
 	s.conn.Write(b)
 }
 
+func (s *Session) Screen() term.Screen { return s.Display.Screen() }
+
 func (s *Session) LineEnding() string {
 	if s.lineEnding != "" {
 		return s.lineEnding
@@ -327,15 +358,23 @@ func (s *Session) ReadLine() (string, bool) {
 		if err != nil {
 			return util.TrimCRLF(b.String()), false
 		}
+		if s.skipPair {
+			s.skipPair = false
+			if c == '\n' || c == 0 {
+				continue
+			}
+		}
 		if c == '\n' {
 			return util.TrimCRLF(b.String()), true
 		}
 		if c == '\r' {
-			// A telnet client ends a line with CR LF, CR NUL, or a bare CR. Without
-			// this, only CR LF terminated, so a real terminal's Enter (which can send
-			// CR or CR NUL) left the line unterminated and the CR echoed back as ^M.
-			// HTTP uses CR LF, so it is unaffected. Consume a paired LF/NUL so it does
-			// not open a phantom next line.
+			// A raw SSH shell can send a bare CR and wait for the next
+			// prompt. Never block on a lookahead in a terminal. Protocols
+			// that read a body after a line still need to consume both bytes.
+			if s.Display != nil {
+				s.skipPair = true
+				return util.TrimCRLF(b.String()), true
+			}
 			if nb, perr := s.reader.Peek(1); perr == nil && (nb[0] == '\n' || nb[0] == 0) {
 				_, _ = s.reader.ReadByte()
 			}

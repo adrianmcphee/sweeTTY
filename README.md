@@ -167,7 +167,7 @@ Both halves are operator-replaceable. The reveal art is the payoff: drop any num
 
 ### Finding JT
 
-The shell history on the first host points to a recovery-codes photo. Opening the planted image in the terminal gives a colour portrait. Reading it with `base64` gives the real JPEG. The fake wallet and vault lead to the same prize.
+The shell history on the first host points to a recovery-codes photo. Opening the planted image in the terminal gives a colour or ASCII portrait. Reading it with `base64` gives the real JPEG. The fake wallet and vault lead to the same prize.
 
 Across HTTP profiles, `/.env` hints at a backup. Justin Timberlake’s backstage backup answers “Who’s got root?” with a portrait and “It’s gonna be MAAIIII.” “View highlights” leads to the database, a ZIP and a request for remote control. Each is a different photo card. curl and Wget get a short text edition unless they ask for HTML. All links stay on the decoy. Only a GET that serves a card counts as a reveal. A cold backup request returns a snapshot reference. The breadcrumb, HEAD requests and normal health checks stay quiet. On the WordPress skin, the third login attempt opens the fake admin area. The first and third admin page views each earn their own reveal, once per tier per tracked source.
 
@@ -176,6 +176,8 @@ Across HTTP profiles, `/.env` hints at a backup. Justin Timberlake’s backstage
 **Web.** Start at `/.env` and follow its backup path. The four cards lead to a second side of the tape. A reader who spends at least 131 seconds across all eight editions with spaced visits can find Lindsey’s link in the footer. Reloading one page cannot qualify. Until then, `/forum/` and its aliases get the normal response for an unknown path. Progress belongs to one listener, browser cookie and source IP. This measures engagement. Software can follow the same path.
 
 **Terminal.** In an interactive SSH or telnet session, the simulated backup host has its own route to the Inn. Opening two different original bait images in separate commands at least 20 seconds apart earns a mail notice once the interactive login is 131 seconds old. Read the mail and use the listed command inside that backup shell. Choose **M** for messages. The console is a local simulation with no socket or outbound connection. Redialing in the same backup shell keeps the conversation. Leaving that shell discards it.
+
+Justin wears his blue shades beside the thread index on an 80-column terminal. Choose **A** for the printable ASCII poster. After a post, the first letter of the screen name goes in the heart. Type a thread number or **G** for the guestbook, then **R** to reply. **K** shows the key after one message. **P** opens the second portrait after three messages. SSH PTYs and Telnet clients can report their width. The board uses plain ASCII when the terminal type is absent or unrecognised. The colour scan needs a recognised colour terminal with at least 73 columns. A terminal resize takes effect on the next screen. Press **B** to redraw the board.
 
 The board is set on November 20, 1999. Its [32 fictional members](internal/fanclub/README.md) compare concert photos, swap old magazine posters and share Meg’s homemade fortune teller in the J-14 thread. Lindsey runs the Front Desk as Inn Keeper. Signing the guestbook counts as a reply. The first message earns a printable Room 131 key. The third unlocks Lindsey’s exclusive photo.
 

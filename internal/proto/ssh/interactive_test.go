@@ -8,6 +8,7 @@ package ssh_test
 // VFS-backed shell that captures credentials and commands while executing nothing.
 
 import (
+	"bufio"
 	"crypto/ed25519"
 	"crypto/rand"
 	"errors"
@@ -340,6 +341,84 @@ func TestSkepticProbesSeeOneReleaseStory(t *testing.T) {
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("skeptic probe output missing %q:\n%s", want, got)
+		}
+	}
+}
+
+// A single authenticated connection can open serial shell channels.
+// A raw channel waits for a prompt immediately after a bare CR. Its next
+// line may start with a delayed LF. A PTY needs fresh echo and CRLF.
+func TestChannelTerminalState(t *testing.T) {
+	h, p := newSSH(t)
+	client, err := dial(t, h, "root", p.RootPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	timer := time.AfterFunc(8*time.Second, func() { client.Close() })
+	defer timer.Stop()
+	for _, mode := range []string{"", "xterm-256color", "vt100"} {
+		s, err := client.NewSession()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mode != "" {
+			if err := s.RequestPty(mode, 24, 80, gossh.TerminalModes{}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		in, err := s.StdinPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := s.StdoutPipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := bufio.NewReader(out)
+		readPrompt := func() string {
+			t.Helper()
+			var buf strings.Builder
+			for buf.Len() < 200000 {
+				b, err := r.ReadByte()
+				if err != nil {
+					t.Fatal("missing prompt", mode, err)
+				}
+				buf.WriteByte(b)
+				if b == ' ' && strings.HasSuffix(buf.String(), ":~# ") {
+					return buf.String()
+				}
+			}
+			t.Fatal("unbounded output")
+			return ""
+		}
+		if err := s.Shell(); err != nil {
+			t.Fatal(err)
+		}
+		readPrompt()
+		io.WriteString(in, "cat "+p.RecoveryImage()+"\r")
+		got := readPrompt()
+		if strings.Contains(got, "\x1b[38;5;") != (mode == "xterm-256color") || strings.Contains(got, "\r\n") != (mode != "") || !strings.Contains(got, "MAAIIII.") {
+			t.Fatal("wrong picture or newline", mode)
+		}
+		if mode != "" {
+			if err := s.WindowChange(24, 40); err != nil {
+				t.Fatal(err)
+			}
+			// A request with a reply fences the asynchronous resize before input.
+			if _, err := s.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		io.WriteString(in, "\ncat "+p.RecoveryImage()+"\r")
+		got = readPrompt()
+		if !strings.Contains(got, "MAAIIII.") || (mode != "" && !strings.Contains(got, ".oO@OOoO@Oo.")) {
+			t.Fatal("lost input or missed resize", mode)
+		}
+		io.WriteString(in, "exit\r")
+		io.Copy(io.Discard, r)
+		if err := s.Wait(); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

@@ -1,13 +1,8 @@
 package telnet_test
 
-// Bot-fidelity pins for the telnet handshake (the first hop of the slice). A real
-// telnetd answers a client's option negotiation; silently swallowing it is a
-// near-unique honeypot tell that a one-RTT nmap/zgrab2 probe catches. The server
-// now opens with a realistic burst (DO TTYPE/TSPEED/XDISPLOC/NEW-ENVIRON, WILL SGA,
-// DO NAWS), so these prove it (1) refuses an option it does not drive (DO -> WONT),
-// (2) declines a client's own offer it did not solicit (WILL -> DONT), (3) stays
-// silent on acknowledgements of the options it itself requested/offered (answering
-// would contradict the request and can loop).
+// The server requests terminal type and window size. A client can accept
+// either option independently. Repeating the option request in response
+// to an acknowledgement can cause a negotiation loop.
 
 import (
 	"strings"
@@ -42,19 +37,16 @@ func TestTelnetDeclinesClientOption(t *testing.T) {
 	}
 }
 
-// TestTelnetAcksItsOwnBurstSilently proves the server does NOT answer the
-// acknowledgement of an option it requested in the opening burst: WILL TTYPE (ack of
-// our DO TTYPE) must draw no reply, or the negotiation would contradict itself and
-// could loop.
-func TestTelnetAcksItsOwnBurstSilently(t *testing.T) {
+// A TTYPE SEND is a subnegotiation. Repeating DO or querying every
+// duplicate WILL can loop with clients that echo our option requests.
+func TestTelnetAsksOnceForType(t *testing.T) {
 	h, _ := setup(t, "ubuntu")
 	if _, ok := h.ReadUntil("login:", 2*time.Second); !ok {
-		t.Fatal("never saw login prompt")
+		t.Fatal("missing login")
 	}
-	h.SendBytes([]byte{0xff, 0xfb, 0x18}) // IAC WILL TTYPE (ack of our DO TTYPE)
-	out := h.ReadFor(300 * time.Millisecond)
-	if strings.ContainsRune(out, 0xff) {
-		t.Fatalf("server answered an ack of its own burst option (can loop/contradict): % x", []byte(out))
+	h.SendBytes([]byte{0xff, 0xfb, 0x18, 0xff, 0xfb, 0x18})
+	if out := h.ReadFor(300 * time.Millisecond); !strings.HasSuffix(out, "\xff\xfa\x18\x01\xff\xf0") || strings.Count(out, "\xff") != 2 {
+		t.Fatalf("expected one TTYPE SEND, got % x", out)
 	}
 }
 

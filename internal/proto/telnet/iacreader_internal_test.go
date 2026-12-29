@@ -2,8 +2,12 @@ package telnet
 
 import (
 	"bytes"
+	"errors"
 	"io"
+	"strings"
 	"testing"
+
+	"sweetty/internal/term"
 )
 
 // TestIACReaderCRVariantsEndLine pins the fix for the interactive-client bug: a real
@@ -70,5 +74,36 @@ func TestIACReaderDropsBareNUL(t *testing.T) {
 	}
 	if string(got) != "ab\n" {
 		t.Fatalf("cleaned stream = %q, want %q", got, "ab\n")
+	}
+}
+
+func TestTerminalOptions(t *testing.T) {
+	var d term.Display
+	var reply, record bytes.Buffer
+	r := &iacReader{display: &d, respond: func(p []byte) { reply.Write(p) }, record: func(p []byte) { record.Write(p) }}
+	feed := func(in string, cols int, color bool) {
+		t.Helper()
+		r.src = strings.NewReader(in)
+		if _, err := io.ReadAll(r); err != nil {
+			t.Fatal(err)
+		}
+		if got := d.Screen(); got.Columns != cols || got.Color != color {
+			t.Fatal(got)
+		}
+	}
+	const size = "\xff\xfa\x1f\x00\x28\x00\x18\xff\xf0"
+	const name = "\xff\xfa\x18\x00XTERM-256COLOR\xff\xf0"
+	feed(size+name, 80, false) // unsolicited
+	feed("\xff\xfb\x1f\xff\xfb\x18"+name+size+"g\r", 40, true)
+	feed("\xff\xfa\x1f\x00\xff\xff\x00\x18\xff\xf0\n", 120, true)
+	feed(size+"\xff\xfa\x1f\x00\x19\xff\xf0", 40, true)
+	feed("\xff\xfc\x18"+name+"q\r\x00", 40, false)
+	if record.String() != "g\nq\n" || reply.String() != "\xff\xfa\x18\x01\xff\xf0" {
+		t.Fatal("framing crossed the data stream")
+	}
+	flood := strings.Repeat(size, maxNegotiations+1)
+	r.src = strings.NewReader(flood)
+	if _, err := io.ReadAll(r); !errors.Is(err, errNegotiationFlood) {
+		t.Fatal("subnegotiation flood", err)
 	}
 }

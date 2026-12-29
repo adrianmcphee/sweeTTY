@@ -87,11 +87,12 @@ network, executing attacker input, or writing to the host disk.
 ## Bait and honeytokens (VISION §8)
 
 - **The interactive backup shell delivers a private console note after two distinct image reads in separate commands over time.** The simulated line runs The Just-Inn in memory. Its threads, guestbook, votes, key, fortune and photo stay in that shell. _internal/shell: TestArchiveLineThreshold, TestPrivateArchiveLine. internal/fanclub: TestTerminalClub. internal/safety: TestNoOutboundDialCalls, TestHandlersHaveNoCapabilityImports._
+- **An ASCII Justin shares the 80-column index with the 17 original threads.** The printable poster and members' scan adapt to the terminal. Plain clients get printable ASCII. SSH channels have separate line endings and window sizes. SSH echoes resume after an idle pause. _internal/fanclub: TestInnTerminals. internal/proto/ssh: TestChannelTerminalState. internal/server: TestTransportWriteAfterIdle. internal/proto/telnet: TestTerminalOptions._
 - **ssh to the backup host named in the breadcrumb trail reaches a second coherent host; the pivot credential is captured**. _internal/proto/telnet: TestPivotToJustinTimberlakeHost_
 - **Bait files live at a randomized per-instance path (`persona.LootPath`) reached via the shell history; ls, stat, and file report a normal image**. _internal/proto/telnet: TestPivotToJustinTimberlakeHost_
 - **The first host has a recovery-codes photo in the shell history.** Viewing the planted file reveals JT, while session edits remain ordinary virtual files. _internal/proto/telnet: TestRecoveryPhotoOnFirstHost_
-- **On-box reads of a bait image (cat, an ASCII image viewer, the vault command) render the embedded colour-ANSI reveal immediately; base64 (the exfil channel) hands over a real Justin Timberlake JPEG so an attacker who copies the blob and decodes it locally opens a picture of JT off-box rather than any real secret. Every path logs a HONEYTOKEN**. _internal/proto/telnet: TestBaitImageRevealsTheGag_
-- **The reveal art is upper-half-block 256-colour rendering of the source photos, so the portrait reads as a photo rather than glyph noise, resets colour per line, and stays within a standard terminal width**. _internal/shell: TestRevealArtIsWellFormed, TestRandomRevealReturnsArt_
+- **On-box reads of a bait image (cat, an ASCII image viewer, the vault command) show the embedded colour or ASCII portrait. Base64 hands over a real Justin Timberlake JPEG so an attacker who copies the blob and decodes it locally opens a picture of JT off-box rather than any real secret. Every path logs a HONEYTOKEN**. _internal/proto/telnet: TestBaitImageRevealsTheGag_
+- **On compatible terminals the reveal art is upper-half-block 256-colour rendering of the source photos, so the portrait reads as a photo rather than glyph noise, resets colour per line, and stays within a standard terminal width**. _internal/shell: TestRevealArtIsWellFormed, TestRandomRevealReturnsArt_
 - **Running the fake vault or wallet logs a HONEYTOKEN**. _internal/proto/telnet: TestHoneytokenVaultIsTracked_
 
 ## Resource limits and tarpits (VISION §5)
@@ -107,7 +108,7 @@ network, executing attacker input, or writing to the host disk.
 ## Telnet
 
 - **Connect emits an IAC option burst** (DO NAWS, WILL SGA, DO TTYPE, multiple triplets) and an agetty-style `<host> login:`. _internal/proto/telnet: TestIACNegotiationOnConnect_
-- **Option negotiation refuses offered options, declines client options, acks its own burst silently, and does not loop on a NAWS ack**. _internal/proto/telnet: TestTelnetRefusesOfferedOption, TestTelnetDeclinesClientOption, TestTelnetAcksItsOwnBurstSilently, TestTelnetDoesNotLoopOnNawsAck_
+- **Option negotiation refuses offered options, declines client options, asks once for the terminal type and accepts window sizes without an option loop**. _internal/proto/telnet: TestTelnetRefusesOfferedOption, TestTelnetDeclinesClientOption, TestTelnetAsksOnceForType, TestTerminalOptions, TestTelnetDoesNotLoopOnNawsAck_
 - **Login validates like sshd**: correct per-instance password accepted; wrong password re-prompts with "Login incorrect"; empty username re-prompts; disconnect at the password prompt logs no credential. _internal/proto/telnet: TestCorrectPasswordIsAccepted, TestWrongPasswordRePromptsLoginIncorrect, TestEmptyUsernameRePrompts, TestPasswordDisconnectLogsNoCredential_
 - **Credentials are captured with verdict; inbound IAC is stripped from the username**. _internal/proto/telnet: TestCredentialCapture, TestInboundIACStrippedFromUsername_
 - **Ubuntu MOTD on login; `quit` is not a builtin**. _internal/proto/telnet: TestUbuntuWelcomeAndMOTD, TestQuitIsNotABuiltin_

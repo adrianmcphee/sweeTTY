@@ -6,6 +6,7 @@
 package telnet
 
 import (
+	"encoding/binary"
 	"errors"
 	"io"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"sweetty/internal/persona"
 	"sweetty/internal/server"
 	"sweetty/internal/shell"
+	"sweetty/internal/term"
 	"sweetty/internal/util"
 	"sweetty/internal/vfs"
 )
@@ -124,7 +126,9 @@ func (t *Protocol) Handle(s *server.Session) {
 	// cleaned bytes into the recorder. Negotiation replies go straight to the wire so
 	// they stay out of the cast too.
 	s.RecordInputDecoded()
+	s.Display = new(term.Display)
 	s.ReplaceReader(&iacReader{
+		display: s.Display,
 		src:     s.Reader(),
 		respond: func(b []byte) { s.WriteBytesRaw(b) },
 		record:  s.RecordInput,
@@ -277,11 +281,13 @@ func (t *Protocol) cisco(s *server.Session) {
 // no-op and is dropped. Without this an interactive client's Enter never reaches the
 // shell and the login prompt just accumulates carriage returns.
 type iacReader struct {
-	src     io.Reader
-	one     [1]byte
-	respond func([]byte) // sends a negotiation reply back to the client, if set
-	record  func([]byte) // tees the cleaned (post-IAC-strip) input into the recorder, if set
-	sawCR   bool         // last emitted byte was a CR turned into a newline; swallow a paired LF or NUL
+	display     *term.Display
+	ttype, naws bool
+	src         io.Reader
+	one         [1]byte
+	respond     func([]byte) // sends a negotiation reply back to the client, if set
+	record      func([]byte) // tees the cleaned (post-IAC-strip) input into the recorder, if set
+	sawCR       bool         // last emitted byte was a CR turned into a newline; swallow a paired LF or NUL
 }
 
 // Read strips telnet framing and, when a recorder is attached, tees the cleaned
@@ -298,7 +304,7 @@ func (r *iacReader) Read(p []byte) (int, error) {
 // negotiate answers a client option request the way a real telnetd does, rather
 // than swallowing it in silence (a near-unique honeypot tell). It mirrors the
 // opening burst: acknowledgements of options the server itself requested (DO TTYPE/
-// TSPEED/XDISPLOC/NEW-ENVIRON/NAWS) draw no reply, since answering would contradict
+// TSPEED/XDISPLOC/NEW-ENVIRON/NAWS) draw no new DO or DONT, which would contradict
 // the request and could loop, while every other DO is met with WONT and every other
 // WILL with DONT. ECHO is the one exception: the server drives it around a password,
 // so a client's DO ECHO is left unanswered rather than refused, or the refusal would
@@ -314,13 +320,32 @@ func (r *iacReader) negotiate(cmd, opt byte) {
 		}
 		r.respond([]byte{iac, wont, opt})
 	case will:
-		// Acks of options the server requested (DO) must not be answered, or the
-		// reply would contradict the request and risk a negotiation loop.
+		// Do not repeat DO for options already in the opening burst.
 		switch opt {
-		case optNaws, optTType, optTSpeed, optXDisploc, optNewEnviron:
+		case optTType:
+			// Ask for one name, even if the client repeats WILL.
+			if !r.ttype {
+				r.ttype = true
+				r.respond([]byte{iac, sb, optTType, 1, iac, se})
+			}
+			return
+		case optNaws:
+			r.naws = true
+			return
+		case optTSpeed, optXDisploc, optNewEnviron:
 			return
 		}
 		r.respond([]byte{iac, dont, opt})
+	case wont:
+		if opt == optTType {
+			r.ttype = false
+			if r.display != nil {
+				r.display.SetType("")
+			}
+		}
+		if opt == optNaws {
+			r.naws = false
+		}
 	}
 	// WONT/DONT need no reply; answering them would risk a negotiation loop.
 }
@@ -328,6 +353,44 @@ func (r *iacReader) negotiate(cmd, opt byte) {
 func (r *iacReader) readByte() (byte, error) {
 	_, err := io.ReadFull(r.src, r.one[:])
 	return r.one[0], err
+}
+
+// readOption consumes a bounded IAC SB payload. A literal 0xff (for
+// example in a window size) is doubled on the wire. Unknown and malformed
+// options stay out of both the shell and the keystroke recorder.
+func (r *iacReader) readOption() error {
+	var data [maxSubnegLen]byte
+	valid := true
+	for n := 0; ; n++ {
+		b, err := r.readByte()
+		if err != nil {
+			return err
+		}
+		if b == iac {
+			b, err = r.readByte()
+			if err != nil {
+				return err
+			}
+			if b == se {
+				if valid && r.display != nil {
+					switch {
+					case r.naws && n == 5 && data[0] == optNaws:
+						r.display.Resize(uint32(binary.BigEndian.Uint16(data[1:3])))
+					case r.ttype && n >= 3 && n <= 66 && data[0] == optTType && data[1] == 0:
+						r.display.SetType(string(data[2:n]))
+					}
+				}
+				return nil
+			}
+			if b != iac {
+				valid = false
+			}
+		}
+		if n >= len(data) {
+			return errOversizedSubneg
+		}
+		data[n] = b
+	}
 }
 
 func (r *iacReader) read(p []byte) (int, error) {
@@ -344,7 +407,7 @@ func (r *iacReader) read(p []byte) (int, error) {
 		// A CR just ended a line and was turned into a newline; telnet pairs it with
 		// LF or NUL, so swallow whichever follows rather than start the next line with
 		// a stray character. Any other byte is real input and falls through.
-		if r.sawCR {
+		if r.sawCR && b != iac {
 			r.sawCR = false
 			if b == '\n' || b == 0 {
 				continue
@@ -360,6 +423,7 @@ func (r *iacReader) read(p []byte) (int, error) {
 			}
 			switch {
 			case c == iac:
+				r.sawCR = false
 				p[n] = iac
 				n++
 			case c == will || c == wont || c == do || c == dont:
@@ -375,27 +439,11 @@ func (r *iacReader) read(p []byte) (int, error) {
 					return n, errNegotiationFlood
 				}
 			case c == sb:
-				// A real subnegotiation (NAWS, terminal type) is a handful of bytes.
-				// Cap the scan so a peer that sends IAC SB and then a stream with no
-				// terminating IAC SE cannot keep this loop reading the raw socket
-				// forever; an oversized subnegotiation is malformed, so end the read.
-				for sbLen := 0; ; sbLen++ {
-					if sbLen > maxSubnegLen {
-						return n, errOversizedSubneg
-					}
-					x, err := r.readByte()
-					if err != nil {
-						return n, err
-					}
-					if x == iac {
-						y, err := r.readByte()
-						if err != nil {
-							return n, err
-						}
-						if y == se {
-							break
-						}
-					}
+				if negs++; negs > maxNegotiations {
+					return n, errNegotiationFlood
+				}
+				if err := r.readOption(); err != nil {
+					return n, err
 				}
 			}
 			continue

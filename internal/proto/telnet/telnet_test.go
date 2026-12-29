@@ -593,9 +593,6 @@ func TestPivotToJustinTimberlakeHost(t *testing.T) {
 	}
 }
 
-// TestBaitImageRevealsTheGag proves the payoff: however an attacker grabs a bait
-// image, they get the colour-ANSI reveal, not a real secret. cat dumps it to the
-// terminal; base64 carries it off the box; both are captured as honeytoken hits.
 // TestCommandSubstitution checks $(...) and backticks run an inner command and
 // splice its stdout, including the loader idiom ls -lh $(which ls) (which must not
 // split on the inner space) and var=$(cmd) capture.
@@ -696,9 +693,12 @@ func TestUnameNprocUptime(t *testing.T) {
 	}
 }
 
+// A colour-capable client sees the terminal reveal. Base64 still
+// delivers a JPEG. Both operations record a honeytoken hit.
 func TestBaitImageRevealsTheGag(t *testing.T) {
 	h, p := setup(t, "ubuntu")
 	login(t, h, p, "root")
+	negotiateColor(t, h)
 	h.SendLine("ssh deploy@" + p.BackupIP)
 	h.ReadUntil("(yes/no", 3*time.Second)
 	h.SendLine("yes")
@@ -1108,6 +1108,7 @@ func TestServerMenuEscapeStaysCommandNotFound(t *testing.T) {
 func TestRecoveryPhotoOnFirstHost(t *testing.T) {
 	h, p := setup(t, "ubuntu")
 	login(t, h, p, p.Username)
+	negotiateColor(t, h)
 	bait := p.RecoveryImage()
 	if !strings.Contains(run(h, "cat .bash_history"), bait) {
 		t.Fatal("missing recovery breadcrumb")
@@ -1128,4 +1129,13 @@ func TestRecoveryPhotoOnFirstHost(t *testing.T) {
 	if out := run(h, "cat "+bait); !strings.Contains(out, "ordinary") || strings.Contains(out, "▀") {
 		t.Fatal("replacement file still triggers")
 	}
+}
+
+func negotiateColor(t *testing.T, h *testharness.Harness) {
+	t.Helper()
+	h.SendBytes([]byte("\xff\xfb\x18"))
+	if _, ok := h.ReadUntil("\xff\xfa\x18\x01\xff\xf0", time.Second); !ok {
+		t.Fatal("no TTYPE SEND")
+	}
+	h.SendBytes([]byte("\xff\xfa\x18\x00XTERM-256COLOR\xff\xf0"))
 }

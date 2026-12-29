@@ -45,6 +45,11 @@ post limits, name checks and 45-second delayed replies as the web edition.
 It accepts one local ballot. The first message earns a key and the third
 unlocks a portrait. Meg's paper fortune teller is in the J-14 thread.
 
+**A** prints a locker poster. The first ASCII letter of the most recent
+screen name fills the heart. The index thumbnail and poster are line
+drawings. The shell's plain portrait and the members' plain scan use
+fixed text renderings of the blue shades and frosted tips photos.
+
 Opening the archive menu does not count as opening the board. The dashboard
 counts the first visit to Messages once and labels each accepted post with
 its protocol. Operator logs and recordings can retain private text after

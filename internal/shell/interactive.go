@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"sweetty/internal/fanclub"
 	"sweetty/internal/persona"
 	"sweetty/internal/server"
 	"sweetty/internal/util"
@@ -53,6 +54,14 @@ func randomReveal() string {
 	return string(data)
 }
 
+func (sh *Shell) terminalReveal() string {
+	screen := sh.s.Screen()
+	if sh.s.Display != nil && !screen.Photo() {
+		return fanclub.Poster(screen.Columns)
+	}
+	return randomReveal()
+}
+
 // hasImageExt reports whether p names a file a terminal image viewer would accept.
 func hasImageExt(p string) bool {
 	low := strings.ToLower(p)
@@ -75,13 +84,16 @@ func (sh *Shell) isLootImage(abs string) bool {
 	return planted && sh.fs.IsOriginal(abs)
 }
 
-// revealForLoot records the grab as a honeytoken hit and returns the colour-ANSI
+// revealForLoot records the grab as a honeytoken hit and returns the terminal
 // reveal art, LF-terminated; emit() translates newlines to CRLF on the way out.
 func (sh *Shell) revealForLoot(kind, abs, cmd string) string {
 	sh.noteImage(abs)
 	sh.s.LogHoneytoken(kind+":"+path.Base(abs), cmd)
-	art := strings.TrimRight(randomReveal(), "\n") + "\n"
+	art := strings.TrimRight(sh.terminalReveal(), "\n") + "\n"
 	if sh.p != nil && abs == sh.p.RecoveryImage() {
+		if sh.s.Display != nil && !sh.s.Screen().Color {
+			return "Who's got root?\n" + art + "It's gonna be MAAIIII.\n"
+		}
 		return "Who’s got root?\n" + art + "It’s gonna be MAAIIII.\n"
 	}
 	return art
@@ -659,13 +671,13 @@ func (sh *Shell) cmdBase64(args []string, stdin string) (string, int) {
 			// Timberlake photo, so an attacker who copies the blob and decodes it
 			// locally opens a picture of JT instead of any real secret. The grab is
 			// still logged as a honeytoken; the on-box paths (cat, image viewers, the
-			// vault command) keep rendering the ANSI reveal immediately.
+			// vault command) keep rendering the terminal portrait immediately.
 			sh.noteImage(abs)
 			sh.s.LogHoneytoken("loot-grab:"+path.Base(abs), "base64 "+file)
 			if img := lootImageBytes(abs); img != nil {
 				data = img
 			} else {
-				data = []byte(strings.TrimRight(randomReveal(), "\n") + "\n")
+				data = []byte(strings.TrimRight(sh.terminalReveal(), "\n") + "\n")
 			}
 		}
 	} else {
@@ -1107,7 +1119,7 @@ func (sh *Shell) iAsciiView(args []string) int {
 	}
 	sh.noteImage(sh.fs.Resolve(img))
 	sh.s.LogHoneytoken("ascii-view:"+path.Base(img), strings.Join(args, " "))
-	for _, line := range strings.Split(strings.TrimRight(randomReveal(), "\n"), "\n") {
+	for _, line := range strings.Split(strings.TrimRight(sh.terminalReveal(), "\n"), "\n") {
 		sh.s.Writeln(line)
 	}
 	return 0
@@ -1130,7 +1142,7 @@ func (sh *Shell) iVault(args []string) int {
 	}
 	sh.pause(900 * time.Millisecond)
 	sh.s.Writeln("")
-	for _, line := range strings.Split(strings.TrimRight(randomReveal(), "\n"), "\n") {
+	for _, line := range strings.Split(strings.TrimRight(sh.terminalReveal(), "\n"), "\n") {
 		sh.s.Writeln(line)
 	}
 	return 0

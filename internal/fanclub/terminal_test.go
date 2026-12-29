@@ -4,8 +4,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"sweetty/internal/event"
+	"sweetty/internal/term"
 )
 
 type scriptedConsole struct {
@@ -13,9 +15,11 @@ type scriptedConsole struct {
 	out     strings.Builder
 	actions []event.BoardAction
 	rewards []string
+	display term.Display
 }
 
-func (c *scriptedConsole) Writeln(s string) { c.out.WriteString(s + "\n") }
+func (c *scriptedConsole) Screen() term.Screen { return c.display.Screen() }
+func (c *scriptedConsole) Writeln(s string)    { c.out.WriteString(s + "\n") }
 func (c *scriptedConsole) Prompt(s string) (string, bool) {
 	if len(c.lines) == 0 {
 		return "", false
@@ -28,7 +32,7 @@ func (c *scriptedConsole) LogBoard(a *event.BoardAction) { c.actions = append(c.
 func (c *scriptedConsole) play(term *Terminal, lines ...string) string {
 	c.lines = lines
 	c.out.Reset()
-	term.Run(c, func(kind string) { c.rewards = append(c.rewards, kind) })
+	term.Run(c, func(kind string) { c.rewards = append(c.rewards, kind) }, func() string { return "COLOR SCAN" })
 	return c.out.String()
 }
 
@@ -61,5 +65,50 @@ func TestTerminalClub(t *testing.T) {
 	}
 	if len(line.r.Posts) != maxPosts || len(c.actions) != maxPosts+1 {
 		t.Fatal("posting limit")
+	}
+}
+
+func TestInnTerminals(t *testing.T) {
+	for _, cols := range []int{24, 30, 31, 40, 66, 67, 70, 72, 73, 74, 80, 120} {
+		for _, kind := range []string{"dumb", "XTERM-256COLOR"} {
+			var line Terminal
+			var c scriptedConsole
+			c.display.SetType(kind)
+			c.display.Resize(uint32(cols))
+			start := c.play(&line, "q")
+			if strings.Contains(start, "ROOM 131") || strings.Contains(start, "[P]ic") || !strings.Contains(start, "[A]rt") {
+				t.Fatal("wrong rewards at entry")
+			}
+			if cols >= 30 && !strings.Contains(start, ".oO@OOoO@Oo.") {
+				t.Fatal("no Justin on the index")
+			}
+			if cols == 80 && strings.Count(start, "\n") > 23 {
+				t.Fatal("index exceeds 80x24")
+			}
+			art := c.play(&line, "a", "p", "q")
+			if !strings.Contains(art, "Members only!!") || !strings.Contains(art, "JT + _") || len(c.rewards) > 0 {
+				t.Fatal("poster changed membership")
+			}
+			posts := c.play(&line, "g", "r", "Jess2", strings.Repeat("x", 479), "r", "Jess2", strings.Repeat("界", 480), "r", "Jess2", "again", "k", "b", "a", "p", "q")
+			if !strings.Contains(posts, "JT + J") {
+				t.Fatal("missing locker initial")
+			}
+			if strings.Join(c.rewards, ",") != "photo" || strings.Contains(posts, "COLOR SCAN") != c.Screen().Photo() {
+				t.Fatal("scan for", kind, cols)
+			}
+			if !c.Screen().Photo() && cols >= 31 && !strings.Contains(posts, smallScan) && !strings.Contains(posts, scan) {
+				t.Fatal("missing printable scan")
+			}
+			out := start + art + posts
+			if kind == "dumb" && strings.IndexFunc(out, func(r rune) bool { return r != '\n' && (r < 32 || r > 126) }) != -1 {
+				t.Fatal("escape or non-ASCII text reached plain client")
+			}
+			for _, row := range strings.Split(out, "\n") {
+				row = strings.NewReplacer(blue, "", pink, "", normal, "").Replace(row)
+				if !utf8.ValidString(row) || len(row) >= cols {
+					t.Fatalf("invalid or wrapped row at %d columns: %q", cols, row)
+				}
+			}
+		}
 	}
 }
