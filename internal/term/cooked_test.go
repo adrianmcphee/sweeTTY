@@ -91,3 +91,20 @@ func TestOnLineRecordsSubmittedLines(t *testing.T) {
 		t.Errorf("recorded input = %q, want %q", rec.String(), want)
 	}
 }
+
+// A paste can put input for several different prompts in one SSH packet.
+// The next prompt must choose its echo mode before processing those keys.
+func TestEchoChangesInsidePaste(t *testing.T) {
+	tty, echo := newCooked("first\r\nhidden\r\x00last\r")
+	var buf [4096]byte
+	for _, line := range []string{"first\n", "hidden\n", "last\n"} {
+		tty.SetEcho(line != "hidden\n")
+		n, err := tty.Read(buf[:])
+		if err != nil || string(buf[:n]) != line {
+			t.Fatal("read crossed a prompt boundary")
+		}
+	}
+	if echo.String() != "first\r\n\r\nlast\r\n" {
+		t.Fatal("echo suppression crossed a prompt boundary")
+	}
+}

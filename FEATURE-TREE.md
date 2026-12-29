@@ -115,6 +115,8 @@ network, executing attacker input, or writing to the host disk.
 
 ## SSH
 
+- **A multiline paste respects password echo changes at each SSH prompt.** An interrupted password prompt ends the command without a phantom credential or a backup shell. _internal/term: TestEchoChangesInsidePaste. internal/proto/ssh: TestPastedBackupLogin._
+
 - **Banner is exact on the wire, followed by silence before kex, and drawn from an OpenSSH-grammar pool**. _internal/proto/ssh: TestSSHBannerExactWire, TestSSHEmitsBannerThenSilenceBeforeKex, TestSSHBannerPoolMatchesOpenSSHGrammar_
 - **The interactive SSH algorithm offer derives from the persona's advertised OpenSSH release**: the server KEXINIT KEX/cipher/MAC lists match the parsed banner version, unknown versions fall back to the newest profile, profiles vary across releases, every offered name completes a real handshake, and a skeptic's post-login probe sees one release story across banner, `/etc/os-release`, `uname`, `/proc/version`, compiler, interpreter, DNS, and apt output. _internal/proto/ssh: TestProfileForParsesVersion, TestCryptoProfileMatchesBannerVersion, TestCryptoProfileVariesAcrossVersions, TestOfferedAlgorithmsAreImplemented, TestSkepticProbesSeeOneReleaseStory_
 - **A completed handshake yields an interactive shell over the same VFS; kex and client are captured**. _internal/proto/ssh: TestInteractiveShellSession, TestSSHKexCaptured, TestSSHBannerFromPersonaAndClientCapture_

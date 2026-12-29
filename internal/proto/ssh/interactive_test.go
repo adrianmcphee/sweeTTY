@@ -422,3 +422,51 @@ func TestChannelTerminalState(t *testing.T) {
 		}
 	}
 }
+
+func TestPastedBackupLogin(t *testing.T) {
+	for _, abort := range []bool{false, true} {
+		h, p := newSSH(t)
+		client, err := dial(t, h, "root", p.RootPassword)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer client.Close()
+		session, err := client.NewSession()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := session.RequestPty("vt100", 24, 80, gossh.TerminalModes{}); err != nil {
+			t.Fatal(err)
+		}
+		in := "ssh " + p.BackupIP + "\ryes\r"
+		if abort {
+			in += "\x04"
+		} else {
+			in += "sample-hidden-input\rwhoami\rexit\rexit\r"
+		}
+		session.Stdin = strings.NewReader(in)
+		var out strings.Builder
+		session.Stdout = &out
+		if err := session.Shell(); err != nil {
+			t.Fatal(err)
+		}
+		if err := session.Wait(); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.String(), "password: ") || strings.Contains(out.String(), "sample-hidden-input") {
+			t.Fatal("password prompt or echo")
+		}
+		if strings.Contains(out.String(), p.BackupHost+":~# whoami") == abort {
+			t.Fatal("unexpected backup shell or missing command echo")
+		}
+		credentials := 0
+		for _, e := range h.Entries() {
+			if e.Event == "CREDENTIAL" {
+				credentials++
+			}
+		}
+		if abort && credentials != 1 || !abort && credentials != 2 {
+			t.Fatal("credential count", credentials)
+		}
+	}
+}
