@@ -236,3 +236,46 @@ func TestAnalyzeRevealPhases(t *testing.T) {
 		}
 	}
 }
+
+func TestVisitChangesAndTiming(t *testing.T) {
+	const b = 1_798_000_000_000
+	cmd := func(off int64, text string) event.Entry { e := at(b, off, "COMMAND"); e.Command = text; return e }
+	burst := []event.Entry{cmd(0, "pwd"), cmd(50, "ls")}
+	paced := []event.Entry{cmd(2300000, "pwd"), cmd(2305000, "ls"), cmd(2322000, "date")}
+	both := analyzeSource(append(burst, paced...))
+	if both.Kind != kindHuman || len(both.Visits) != 2 || both.Visits[1].Change != "Burst to paced input" || !both.Visits[0].Burst || both.Visits[1].Burst || both.Visits[0].Kind == kindHuman || both.CadenceMs != 5000 {
+		t.Fatalf("combined history %+v", both)
+	}
+	if last := both.Visits[1]; last.ActiveMs != 15000 || last.SpanMs != 22000 || last.Actions != 3 {
+		t.Fatal(last)
+	}
+	uniform := analyzeSource([]event.Entry{cmd(0, "date"), cmd(11000, "pwd"), cmd(22000, "ls")})
+	if uniform.Kind == kindHuman {
+		t.Fatal("fixed interval")
+	}
+	repeated := analyzeSource([]event.Entry{cmd(0, "pwd"), cmd(5000, "pwd"), cmd(17000, "pwd")})
+	if repeated.Kind == kindHuman {
+		t.Fatal("single repeated command")
+	}
+	idle := analyzeSource([]event.Entry{cmd(0, "date"), at(b, 21000, "SESSION_END"), at(b, 37000, "HTTP_REQUEST"), cmd(131000, "ls")})
+	if v := idle.Visits[0]; v.Actions != 2 || v.ActiveMs != 0 || v.SpanMs != 131000 {
+		t.Fatal(v)
+	}
+	mixed := analyzeSource(append(burst, cmd(3500, "ls"), cmd(12000, "pwd"), cmd(31000, "date")))
+	if mixed.Kind == kindHuman || mixed.Visits[0].Change == "" {
+		t.Fatal("in-visit transition missing", mixed)
+	}
+}
+
+func TestEngagementEvidence(t *testing.T) {
+	const b = 1_798_000_000_000
+	for _, stage := range []string{"BOARD_OPEN", "BOARD_POST"} {
+		a := analyzeSource([]event.Entry{at(b, 0, "HTTP_REQUEST"), at(b, 2300000, stage)})
+		if a.Kind != kindEngaged || a.Confidence != 0 || a.Visits[0].Kind != kindScanner || a.Visits[1].Change != "Scan to board" {
+			t.Fatal(a)
+		}
+	}
+	if a := analyzeSource([]event.Entry{at(b, 0, "HTTP_REQUEST"), at(b, 1, "BOARD_INVITE")}); a.Kind != kindScanner {
+		t.Fatal("invitation alone counted as participation")
+	}
+}

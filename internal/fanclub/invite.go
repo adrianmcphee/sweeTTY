@@ -29,8 +29,8 @@ type Visit struct {
 }
 
 type Invitation struct {
-	Cookie, Reason    string
-	ShowCard, Allowed bool
+	Cookie, Reason, Step string
+	ShowCard, Allowed    bool
 }
 
 func (b *Board) key(raw string) string {
@@ -144,7 +144,16 @@ func (b *Board) Visit(v Visit, step int, now time.Time) Invitation {
 	if v.Head {
 		return out
 	}
+	before := t.distinct
 	out.Reason = t.read(v, step, now)
+	if t.distinct != before {
+		switch t.distinct {
+		case 1:
+			out.Step = "first"
+		case 2:
+			out.Step = "next"
+		}
+	}
 	if out.Reason == "" {
 		return out
 	}

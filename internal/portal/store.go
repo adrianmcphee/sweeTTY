@@ -290,6 +290,7 @@ func (o *overviewProj) fold(e event.Entry, p *Portal) {
 	if !first && ms != 0 {
 		if vl := o.visitLast[src]; vl != 0 && ms-vl > visitGapMs {
 			o.visitCnt[src]++
+			sig.startVisit()
 		}
 	}
 	if ms != 0 {

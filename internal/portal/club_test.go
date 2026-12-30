@@ -100,3 +100,19 @@ func TestClubTerminalSource(t *testing.T) {
 		t.Fatal("counted an invitation for a post")
 	}
 }
+
+func TestEngagementFunnel(t *testing.T) {
+	p := newTestPortal(t)
+	for _, proto := range []string{"http", "ssh", "telnet"} {
+		for _, step := range []string{"first", "next", "post", "return", "other"} {
+			appendLog(t, p, fmt.Sprintf(`{"event":"BOARD_STEP","protocol":"%s","data":"%s"}`, proto, step))
+		}
+		appendLog(t, p, fmt.Sprintf(`{"event":"BOARD_INVITE","protocol":"%s"}`, proto), fmt.Sprintf(`{"event":"BOARD_OPEN","protocol":"%s"}`, proto))
+	}
+	for range 2 {
+		var got clubProj
+		if err := json.Unmarshal([]byte(storeGet(t, p, "/dashboard/fanclub")), &got); err != nil || got.Web != (journey{1, 1, 1, 1, 1, 1}) || got.Console != (journey{2, 2, 2, 2, 2, 2}) || got.total() != 0 || len(got.Recent) != 0 {
+			t.Fatal(err, got)
+		}
+	}
+}

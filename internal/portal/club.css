@@ -25,3 +25,30 @@
 }
 @media(max-width:600px){.clubhead{padding:11px}.clubhead img{width:45px;height:51px}.clubhead h2{font-size:21px}.clubmeta time{margin-left:0}}
 #club_invites{color:var(--mut);font-size:12px;padding:10px 18px;line-height:1.55}
+#club_journey{background:#1b1924;padding:12px 18px;font-size:12px}
+.innbar,#club_modes,.visitrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.innbar{justify-content:space-between}
+#club_modes{gap:2px;background:#100f18;padding:3px;border-radius:8px}
+#club_modes button{background:transparent;color:#c6bed7;font:inherit;cursor:pointer;border:none;padding:6px 11px;border-radius:6px}
+#club_modes [aria-pressed=true]{background:#553457;color:#ffe1ef}
+#club_steps{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:12px 0 8px}
+.innstep{color:#c6bed7;min-width:0;background:linear-gradient(#393343,#393343) bottom/100% 3px no-repeat}
+.innstep strong{display:block;color:#ffdcf0;font:600 19px/1.65 var(--mono);overflow-wrap:anywhere}
+.innstep i{display:block;height:3px;background:#e894c8}
+.innstep:nth-child(n+4) i{background:#6dd9ce}
+#club_journey #club_invites{padding:0 0 4px;color:#c6bed7}
+#club_journey details{font-size:12px;color:#afa7c0;line-height:1.55}
+#club_journey summary{cursor:pointer;color:#f6cbeb}
+.visitlist{margin-top:10px;font-size:12px;line-height:1.5;color:#bbb9c7}
+.visitrow{border-top:1px solid var(--bd);gap:3px 12px;padding:8px 0}
+.visitrow time{font:11px var(--mono)}
+.visitrow strong{color:#ede9fe}
+.visitrow .shift{color:#fcd885}
+.visitrow div{width:100%}
+.visitlist small{font-size:11px}
+@media(max-width:680px),(max-height:650px){
+#club_steps{grid-template-columns:repeat(3,1fr)}
+#view_club .panel{overflow:auto}
+#club_feed{overflow:visible;flex:none}
+#club_journey{padding:10px 12px}
+}

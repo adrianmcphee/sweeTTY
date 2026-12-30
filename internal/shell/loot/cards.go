@@ -52,6 +52,21 @@ var cards = []Card{
 var photos = map[string][]byte{}
 var byPath = map[string]*Card{}
 
+// Handwritten labels on one family VHS. The address only exists on an
+// admitted reader's copy. Previews and early reads use the ordinary label.
+var tape = [2][4]string{
+	{"TAXES '97. DO NOT ERASE.", "why is Justin on dad's tax tape??", "last 10 mins missing. WHO HIT RECORD", "wait!! there's a 2nd copy..."},
+	{"found it under the VCR instructions", "it says TAXES '97 in MY handwriting", "hold on, gotta rewind past the weather", "ok so where did i put the actual taxes??"},
+}
+
+func (c Card) label() string {
+	side := 0
+	if c.Back {
+		side = 1
+	}
+	return tape[side][c.Step-1]
+}
+
 func init() {
 	for i := range cards {
 		c := &cards[i]
@@ -61,9 +76,10 @@ func init() {
 		src := "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(photos[c.File])
 		c.HTML = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Justin Timberlake • " + c.Answer + "</title>" +
 			"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{margin:0}body .jtstage{min-height:100svh}" + CardCSS + "</style>" + c.face(src, true)
-		c.InvitedHTML = strings.Replace(c.HTML, "<footer><span>JT FAN CLUB</span>", `<footer><a style="color:inherit" href="/guestbook">~* Linds *~</a>`, 1)
+		c.InvitedHTML = strings.Replace(c.HTML, `<a class="jtnext"`, `<div class="jtnote">i saved the last 10 mins!!<br><a href="/guestbook">~* Linds *~</a></div><a class="jtnext"`, 1)
 		c.Plain = fmt.Sprintf("JT FAN CLUB   /   CARD %02d OF 04\nJustin Timberlake   *   %s\n\n%s\n%s\n\n%s\n", c.Step, c.Caption, c.Question, c.Answer, c.Status)
 		if c.Next != "" {
+			c.Plain += c.label() + "\n"
 			c.Plain += c.Link + "  ::  " + c.Next + "\n"
 		}
 		for _, path := range c.Paths {
@@ -90,8 +106,8 @@ func (c Card) face(src string, live bool) string {
 	return fmt.Sprintf(`<div class="jtstage jt%d"><article class="jtcard">
 <header><b>Justin Timberlake</b><span>★ %02d / 04</span></header>
 <p>%s</p><figure><img alt="%s" src="%s"><figcaption>%s</figcaption></figure>
-<h1>%s</h1>%s<footer><span>JT FAN CLUB</span><span>%s</span></footer>
-</article></div>`, c.Step, c.Step, c.Question, c.Alt, src, c.Caption, c.Answer, next, c.Status)
+<h1>%s</h1><div class="jtlabel">%s</div>%s<footer><span>JT FAN CLUB</span><span>%s</span></footer>
+</article></div>`, c.Step, c.Step, c.Question, c.Alt, src, c.Caption, c.Answer, c.label(), next, c.Status)
 }
 
 // Previews are dormant HTML templates. Match a recorded response by its

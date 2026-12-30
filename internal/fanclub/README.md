@@ -54,3 +54,7 @@ Opening the archive menu does not count as opening the board. The dashboard
 counts the first visit to Messages once and labels each accepted post with
 its protocol. Operator logs and recordings can retain private text after
 the visitor exits.
+
+## Private follow-ups
+
+A regular answers once per thread. Quick corrections within 45 seconds move the answer to the corrected post. A small set of word and phrase matches selects an original line about tapes, posters, tickets, printing, sunglasses or dial-up. Other messages get the thread's usual reply. The board derives the answer on read from private state. It never sends visitor text to an external service. Only a later read of the answered thread counts as a return. The web and terminal share these rules.

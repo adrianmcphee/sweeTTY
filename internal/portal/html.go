@@ -493,6 +493,8 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <button class="fbtn" data-srcfilter="returning">Returning</button>
 <button class="fbtn" data-srcfilter="bots">Bots</button>
 <button class="fbtn" data-srcfilter="human">Human?</button>
+<button class="fbtn" data-srcfilter="engaged">Board activity</button>
+<button class="fbtn" data-srcfilter="changes" title="Burst or earlier scan followed by paced input or board activity">Changed pace</button>
 <select class="fsel" id="src_proto"><option value="">All services</option></select>
 <select class="fsel" id="src_country"><option value="">All countries</option></select>
 <input class="fsearch" id="src_search" type="text" placeholder="search ip / country / isp" autocomplete="off">
@@ -513,7 +515,13 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <div class="panel">
 <div class="clubhead"><img src="/dashboard/jt-cards/jt3.jpg" alt=""><div><h2>The Just-Inn</h2><span id="club_totals">Checking the board…</span></div>
 <a class="fbtn" id="club_preview" href="/dashboard/fanclub/preview" target="_blank" rel="noopener noreferrer">Preview 1999 board ↗</a></div>
+<section id="club_journey" aria-label="The Just-Inn visitor progress">
+<div class="innbar"><strong>From reveal to reply</strong>
+<div id="club_modes" role="group" aria-label="Count visits by route"><button type="button" aria-pressed="true" data-route="all">All</button><button type="button" aria-pressed="false" data-route="web">Web</button><button type="button" aria-pressed="false" data-route="console">Terminal</button></div></div>
+<div id="club_steps"></div>
 <div id="club_invites"></div>
+<details><summary>How visits count</summary>Each step counts once per browser trail or backup shell in the current log. A second distinct reveal counts as continuing. A return means opening a posted thread once a reply is ready. Votes and fictional posts do not count as contributors. Older logs and log rotation can leave gaps.</details>
+</section>
 <input class="fsearch" type="search" id="club_search" aria-label="Filter fan club activity" placeholder="Search the latest 48 by name, message or IP">
 <div id="club_feed"></div></div></section>
 <section class="view" id="view_honeytokens">
@@ -630,6 +638,7 @@ return port;
 function svcOf(e){if(!e.protocol&&!e.port)return '';return (e.protocol||'?')+(e.port?':'+publicPort(e.port):'');}
 function hms(t){return t?String(t).slice(11,19):'';}
 function summary(e){
+if(e.event==='BOARD_STEP')return ({first:'First reveal',next:'Second distinct reveal',post:'First contribution',return:'Reopened a thread with a reply'})[e.data]||'Board activity';
 if(e.event==='BOARD_INVITE')return e.data==='terminal'?'Backup host · console note delivered':e.data==='trail'?'Board invitation · ordered set':'Board invitation · return visit';
 if(e.event==='BOARD_OPEN')return e.data==='terminal'?'Dialed into The Just-Inn':'Opened The Just-Inn';
 if(e.event==='BOARD_POST')return e.board&&e.board.kind==='Vote'?'Voted in the fan poll':'Posted at The Just-Inn';
@@ -804,6 +813,7 @@ var KINDS={
 'bot:loader':['loader','#f87171'],
 'bot:bruteforce':['brute','#fb923c'],
 'scanner':['scan','#60a5fa'],
+'engaged':['board','#f9a8d4'],
 'human?':['human?','#4ade80']
 };
 function kindTag(kind){
@@ -818,6 +828,8 @@ var srcFilter='all',srcCountry='',srcSearch='',srcProto='';
 function matchSrcFilter(r){
 if(srcFilter==='returning'&&!r.returning)return false;
 if(srcFilter==='bots'&&(r.kind||'').slice(0,3)!=='bot')return false;
+if(srcFilter==='changes'&&!r.change)return false;
+if(srcFilter==='engaged'&&!r.board_activity)return false;
 if(srcFilter==='human'&&r.kind!=='human?')return false;
 if(srcProto){var pr=r.protocols||[];if(pr.indexOf(srcProto)<0)return false;}
 if(srcCountry&&(r.country||r.scope||'')!==srcCountry)return false;
@@ -854,7 +866,7 @@ for(var i=0;i<shown.length;i++)box.appendChild(srcRow(shown[i]));
 if(!shown.length)box.appendChild(el('div','empty',list.length?'No sources match this filter.':'No sources yet.'));
 }
 // kindOf folds a source's assessed kind into one of four buckets for the summary.
-function kindOf(r){var k=r.kind||'';if(k.slice(0,3)==='bot')return 'bot';if(k==='scanner')return 'scanner';if(k==='human?')return 'human';return 'unknown';}
+function kindOf(r){var k=r.kind||'';if(k.slice(0,3)==='bot')return 'bot';if(k==='scanner')return 'scanner';if(k==='human?')return 'human';if(k==='engaged')return k;return 'unknown';}
 // renderSrcSummary shows, when any filter is active, how many attackers match and
 // their human-vs-bot split, so "telnet attackers, which were human vs bots" reads
 // off directly. Empty (and hidden by CSS) when no filter is set.
@@ -865,10 +877,10 @@ if(overview&&overview.totals&&overview.totals.sources>overview.sources.length){
 sum.appendChild(el('span',null,'Filters cover the busiest '+overview.sources.length+' tracked IPs.'));
 }
 if(!active||!rows.length)return;
-var c={human:0,bot:0,scanner:0,unknown:0};
+var c={engaged:0,human:0,bot:0,scanner:0,unknown:0};
 for(var i=0;i<rows.length;i++)c[kindOf(rows[i])]++;
 sum.appendChild(el('span','',rows.length+(rows.length===1?' attacker':' attackers')+(srcProto?' on '+srcProto:'')));
-var defs=[['human','human?','#4ade80'],['bot',c.bot===1?'bot':'bots','#f87171'],['scanner',c.scanner===1?'scanner':'scanners','#60a5fa'],['unknown','unclassified','#8a8a93']];
+var defs=[['engaged','board','#f9a8d4'],['human','human?','#4ade80'],['bot',c.bot===1?'bot':'bots','#f87171'],['scanner',c.scanner===1?'scanner':'scanners','#60a5fa'],['unknown','unclassified','#8a8a93']];
 for(var d=0;d<defs.length;d++){if(!c[defs[d][0]])continue;var chip=el('span','kc');var dot=el('span','kd');dot.style.background=defs[d][2];chip.appendChild(dot);chip.appendChild(el('span','',c[defs[d][0]]+' '+defs[d][1]));sum.appendChild(chip);}
 }
 // filterByProto is the click target for a service or port row: filter Sources to
@@ -895,13 +907,14 @@ var div=el('div','row');
 div.appendChild(el('span','ip',r.ip));
 var g=el('span','geotag');g.appendChild(el('span','tag',r.country||r.scope||'?'));div.appendChild(g);
 var isp=el('span','isp');if(r.org){isp.textContent=r.org;if(r.asn)isp.title='AS'+r.asn+' · '+r.org;}else if(r.asn){isp.textContent='AS'+r.asn;}div.appendChild(isp);
-var kc=el('span','kindcell');var kt=kindTag(r.kind);if(kt){if(r.confidence)kt.title=r.confidence+'% confidence';kc.appendChild(kt);}div.appendChild(kc);
+var kc=el('span','kindcell');var kt=kindTag(r.kind);if(kt){if(r.confidence)kt.title='Latest visit · score '+r.confidence+'/100';kc.appendChild(kt);}div.appendChild(kc);
 var c=el('span','badge');c.style.width='64px';
 var cd=el('span','bd');cd.style.background=r.scanned?'#f87171':var_acc;c.appendChild(cd);
 c.appendChild(el('span','bn',(r.events||0)+' ev'));
 div.appendChild(c);
 var det=(r.protocols||[]).join(', ');
 if(r.ports&&r.ports.length)det+=(det?'   ':'')+r.ports.map(function(x){return ':'+publicPort(x);}).join(' ');
+if(r.change)det=r.change+'   ·   '+det;
 if(r.scanned)det+='   · scanned';
 div.appendChild(el('span','msg',det));
 var rb=el('span','retbadge');if(r.returning){rb.textContent='↩'+(r.visits||2);rb.title=(r.visits||2)+' visits';}div.appendChild(rb);
@@ -1199,7 +1212,7 @@ function sect(title){detailBody.appendChild(el('div','sect',title));}
 // The byIP response carries a profile: the bot/human verdict, the evidence, the
 // phases reached, and the visit breakdown. These builders render it at the top of
 // the drawer so an operator sees what a source is before reading its transcript.
-var VERDICTLBL={'bot:loader':'Bot · loader','bot:bruteforce':'Bot · brute-force','scanner':'Scanner','human?':'Human?','unknown':'Unknown'};
+var VERDICTLBL={'engaged':'Board activity','bot:loader':'Bot · loader','bot:bruteforce':'Bot · brute-force','scanner':'Scanner','human?':'Human?','unknown':'Unknown'};
 var PHASECOL={recon:'#71717a',bruteforce:'#f59e0b',access:'#3b82f6',exploit:'#ef4444'};
 function phaseColor(p){return PHASECOL[p]||'#52525b';}
 function buildPhases(profile){
@@ -1235,11 +1248,11 @@ var box=el('div','assess'),head=el('div','assesshead');
 var verdict=el('span','verdict',VERDICTLBL[profile.kind]||profile.kind);
 var kk=KINDS[profile.kind];if(kk)verdict.style.color=kk[1];
 head.appendChild(verdict);
-if(profile.confidence)head.appendChild(el('span','conf',profile.confidence+'%'));
+head.appendChild(el('span','conf','Latest visit'+(profile.confidence?' · score '+profile.confidence+'/100':'')));
 if(profile.returning)head.appendChild(el('span','retflag','↩ returning'));
 box.appendChild(head);
 var meta=[];
-if(profile.cadence_ms)meta.push(profile.cadence_ms+'ms between commands');
+if(profile.cadence_ms)meta.push('Shortest command gap '+profile.cadence_ms+'ms');
 if((profile.visits||[]).length)meta.push(profile.visits.length+' visit'+(profile.visits.length>1?'s':''));
 if(meta.length)box.appendChild(el('div','assessmeta',meta.join('  ·  ')));
 var reasons=profile.reasons||[];
@@ -1251,7 +1264,7 @@ var rr=el('div','reason');rr.appendChild(el('span','rdot','•'));rr.appendChild
 box.appendChild(rl);
 }
 box.appendChild(buildPhases(profile));
-if((profile.visits||[]).length)box.appendChild(buildTimeline(profile));
+if((profile.visits||[]).length)box.append(buildTimeline(profile),visitHistory(profile.visits));
 return box;
 }
 

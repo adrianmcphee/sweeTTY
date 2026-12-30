@@ -15,8 +15,10 @@ import (
 // Terminal belongs to one interactive backup shell. Reconnecting to the
 // line in that shell retains the guest's thread. No shared or on-disk mail.
 type Terminal struct {
-	r     reader
-	topic string
+	// OnStep reports a milestone once per line, including across redials.
+	OnStep func(string)
+	r      reader
+	topic  string
 }
 
 type Console interface {
@@ -127,9 +129,13 @@ func (t *Terminal) Run(console Console, reveal func(string), colorPhoto func() s
 	show := true
 	for {
 		c := screen{console, console.Screen()}
-		list := topics(t.r)
+		now := time.Now()
+		list := topicsAt(t.r, now)
 		if show {
 			t.display(c, list)
+			if t.r.checkBack(t.topic, now) && t.OnStep != nil {
+				t.OnStep("return")
+			}
 		}
 		show = false
 		menu := "  # Read  [G]uestbook  [N]ew  [V]ote  [A]rt  [B]oard  [Q]uit"
@@ -227,13 +233,16 @@ func (t *Terminal) Run(console Console, reveal func(string), colorPhoto func() s
 			c.Writeln(res.Body)
 			continue
 		}
+		if res.Step != "" && t.OnStep != nil {
+			t.OnStep(res.Step)
+		}
 		c.LogBoard(res.Action)
 		if res.Action.Kind == "Vote" {
 			c.Writeln("Vote saved!! " + t.r.Vote)
 			continue
 		}
 		t.topic = t.r.Posts[len(t.r.Posts)-1].Topic
-		c.Writeln("Msg saved!! Hit ENTER to check 4 replies.")
+		c.Writeln("Msg saved!! Hit ENTER in a min to check 4 replies.")
 		switch len(t.r.Posts) {
 		case 1:
 			c.Writeln("Ur room [K]ey is at the desk. 2 more msgs 4 my Justin pic!!")

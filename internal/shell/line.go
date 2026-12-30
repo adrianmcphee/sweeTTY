@@ -13,18 +13,24 @@ import (
 // A line exists only in the interactive, nested backup shell. Nothing
 // listens on the advertised port. Leaving that shell discards the board.
 type archiveLine struct {
-	started, firstRead time.Time
-	firstFile          string
-	firstCommand       int
-	second, opened     bool
-	port               string
-	board              fanclub.Terminal
+	started, firstRead        time.Time
+	firstFile                 string
+	firstCommand              int
+	second, opened, continued bool
+	port                      string
+	board                     fanclub.Terminal
 }
 
 func (sh *Shell) noteImage(abs string) {
 	l := sh.line
 	if l == nil || l.port != "" || sh.capture != nil || sh.execDepth != 1 || !sh.isLootImage(abs) {
 		return
+	}
+	if l.firstFile == "" {
+		sh.s.LogRaw("BOARD_STEP", "first")
+	} else if !l.continued && abs != l.firstFile && sh.s.CmdCount != l.firstCommand {
+		l.continued = true
+		sh.s.LogRaw("BOARD_STEP", "next")
 	}
 	l.note(abs, sh.s.CmdCount, time.Now())
 }
@@ -102,6 +108,7 @@ func (sh *Shell) dial(line string) bool {
 				sh.s.LogRaw("BOARD_OPEN", "terminal")
 				l.opened = true
 			}
+			l.board.OnStep = func(step string) { sh.s.LogRaw("BOARD_STEP", step) }
 			l.board.Run(sh.s, func(kind string) {
 				sh.s.LogHoneytoken("terminal-club:"+kind, "The Just-Inn")
 			}, randomReveal)

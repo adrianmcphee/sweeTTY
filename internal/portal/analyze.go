@@ -21,6 +21,7 @@ const fastCommandMs = 400
 // kindUnknown unless the evidence is clear, and kindHuman always carries a
 // question mark because it is a hypothesis, never an assertion.
 const (
+	kindEngaged    = "engaged"
 	kindUnknown    = "unknown"
 	kindScanner    = "scanner"
 	kindBruteforce = "bot:bruteforce"
@@ -38,6 +39,12 @@ const (
 
 // Visit is one contiguous span of a source's activity, bounded by an idle gap.
 type Visit struct {
+	Burst    bool   `json:"burst,omitempty"`
+	Kind     string `json:"kind"`
+	Change   string `json:"change,omitempty"`
+	Actions  int    `json:"actions"`
+	ActiveMs int64  `json:"active_ms"`
+	SpanMs   int64  `json:"span_ms"`
 	Start    string `json:"start"`
 	End      string `json:"end"`
 	Events   int    `json:"events"`
@@ -61,30 +68,53 @@ type Assessment struct {
 // the full per-IP analysis and the overview rollup fold each event through
 // observe, so the Sources-list tag and the drawer verdict can never disagree.
 type sourceSignals struct {
-	commands     int
-	credentials  int
-	sessions     int
-	uniqueCmds   int
-	scanned      bool
-	hasExec      bool
-	hasDownload  bool
-	sentinelCred bool // a honeypot-probe credential was offered
-	probeCmd     bool // a BusyBox presence probe was run
-	loaderCmd    bool // a loader/persistence command was run
-	fastBurst    bool // two commands fired closer than a human can type
+	previousKind                      string
+	engaged, paced, priorBurst        bool
+	change                            string
+	actions                           int
+	firstAction, lastAction, activeMs int64
+	lastSession                       string
+	previousGap                       int64
+	commands                          int
+	credentials                       int
+	sessions                          int
+	uniqueCmds                        int
+	scanned                           bool
+	hasExec                           bool
+	hasDownload                       bool
+	sentinelCred                      bool // a honeypot-probe credential was offered
+	probeCmd                          bool // a BusyBox presence probe was run
+	loaderCmd                         bool // a loader/persistence command was run
+	fastBurst                         bool // two commands fired closer than a human can type
 
 	// Rolling timing state, folded as commands stream past.
 	lastCmdMs int64
 	minCmdGap int64
-	maxCmdGap int64
-	sawGap    bool // a gap has been measured, so minCmdGap of 0 is a real 0ms burst
-	seen      map[string]bool
+
+	sawGap bool // a gap has been measured, so minCmdGap of 0 is a real 0ms burst
+	seen   map[string]bool
 }
 
 // observe folds one event into the running signals. It reads only fields the log
 // already carries and never reaches outside the entry.
 func (s *sourceSignals) observe(e event.Entry) {
+	if deliberateAction(e) {
+		s.actions++
+		ms := entryMs(e)
+		if ms > 0 && ms >= s.lastAction {
+			if s.firstAction == 0 {
+				s.firstAction = ms
+			}
+			if gap := ms - s.lastAction; s.lastAction > 0 && gap <= 30000 {
+				s.activeMs += min(gap, 10000)
+			}
+			s.lastAction = ms
+		}
+	}
 	switch e.Event {
+	case "BOARD_OPEN", "BOARD_POST":
+		s.engaged = true
+		s.markChange("board")
 	case "PORT_SCAN":
 		s.scanned = true
 	case "SESSION_START":
@@ -110,6 +140,11 @@ func (s *sourceSignals) observe(e event.Entry) {
 			s.probeCmd = true
 		}
 		ms := entryMs(e)
+		if e.Session != s.lastSession || ms == 0 {
+			s.previousGap = 0
+			s.lastCmdMs = 0
+		}
+		s.lastSession = e.Session
 		if s.lastCmdMs != 0 && ms != 0 {
 			if gap := ms - s.lastCmdMs; gap >= 0 {
 				// Track the smallest gap; sawGap distinguishes an unset minimum from a
@@ -119,9 +154,14 @@ func (s *sourceSignals) observe(e event.Entry) {
 					s.minCmdGap = gap
 				}
 				s.sawGap = true
-				if gap > s.maxCmdGap {
-					s.maxCmdGap = gap
+				// A timer repeating a command, or an idle reconnect, is not
+				// evidence of interactive typing. Look for varied recent intervals.
+				if gap >= 1500 && gap <= 30000 && s.previousGap >= 1500 && s.previousGap <= 30000 &&
+					(gap > s.previousGap+s.previousGap/4 || s.previousGap > gap+gap/4) && s.uniqueCmds >= 2 {
+					s.paced = true
+					s.markChange("paced input")
 				}
+				s.previousGap = gap
 				if gap < fastCommandMs {
 					s.fastBurst = true
 				}
@@ -140,7 +180,7 @@ func (s *sourceSignals) observe(e event.Entry) {
 // humanPacing is true when commands came at varied, multi-second intervals with
 // no machine-fast burst: the cadence of someone typing, not a script.
 func (s sourceSignals) humanPacing() bool {
-	return s.maxCmdGap > 1500 && !s.fastBurst && s.commands >= 3
+	return s.paced && !s.fastBurst
 }
 
 // verdict turns accumulated signals into a kind, a confidence, and the evidence
@@ -164,7 +204,7 @@ func verdict(s sourceSignals) (kind string, confidence int, reasons []string) {
 	}
 	if s.fastBurst {
 		bot += 2
-		add("fired commands faster than a human can type")
+		add("rapid commands, possibly a paste or script")
 	}
 	if s.hasExec {
 		bot++
@@ -185,6 +225,9 @@ func verdict(s sourceSignals) (kind string, confidence int, reasons []string) {
 		kind = kindLoader
 	case bot >= 3:
 		kind = kindBruteforce
+	case s.engaged:
+		kind = kindEngaged
+		add("opened the board or contributed to it")
 	case s.commands == 0 && s.credentials >= 4:
 		kind = kindBruteforce
 		add("sprayed credentials without ever running a command")
@@ -197,7 +240,7 @@ func verdict(s sourceSignals) (kind string, confidence int, reasons []string) {
 		}
 	case human > 0 && bot == 0:
 		kind = kindHuman
-		add("paced commands at human, varied intervals")
+		add("varied command intervals, consistent with typing")
 	default:
 		kind = kindUnknown
 	}
@@ -237,9 +280,14 @@ type sourceAnalyzer struct {
 func (a *sourceAnalyzer) observe(e event.Entry) {
 	ms := entryMs(e)
 	if !a.seenAny || (a.prevMs != 0 && ms != 0 && ms-a.prevMs > visitGapMs) {
-		if len(a.visits) < maxProjectedDetails {
-			a.visits = append(a.visits, Visit{Start: e.Time})
+		if a.seenAny {
+			a.finishVisit()
+			a.sig.startVisit()
 		}
+		if len(a.visits) == maxProjectedDetails {
+			a.visits = a.visits[1:]
+		}
+		a.visits = append(a.visits, Visit{Start: e.Time})
 	}
 	a.seenAny = true
 	cur := &a.visits[len(a.visits)-1]
@@ -263,8 +311,55 @@ func (a *sourceAnalyzer) observe(e event.Entry) {
 	}
 }
 
-// assessment returns the verdict over everything observed so far.
+// Activity pairs deliberately exclude connection lifetimes, page assets,
+// background polling, and gaps over 30 seconds. Cap each shorter gap at
+// ten seconds to limit credit for waiting. This is a timing estimate,
+// never a claim about a person's attention.
+func deliberateAction(e event.Entry) bool {
+	switch e.Event {
+	case "COMMAND", "BOARD_OPEN", "BOARD_POST":
+		return true
+	case "BOARD_STEP":
+		return e.Data == "return"
+	case "HONEYTOKEN":
+		return strings.HasPrefix(e.Note, "web-") || strings.HasPrefix(e.Note, "terminal-club:")
+	}
+	return false
+}
+
+func (s *sourceSignals) startVisit() {
+	kind, _, _ := verdict(*s)
+	*s = sourceSignals{priorBurst: s.fastBurst, previousKind: kind}
+}
+
+// A shared address can have several operators. Describe the sequence only.
+func (s *sourceSignals) markChange(now string) {
+	switch {
+	case s.fastBurst || s.priorBurst:
+		s.change = "Burst to " + now
+	case s.previousKind == kindScanner:
+		s.change = "Scan to " + now
+	case s.previousKind == kindLoader || s.previousKind == kindBruteforce:
+		s.change = "Automation to " + now
+	}
+}
+
+func (a *sourceAnalyzer) finishVisit() {
+	if len(a.visits) == 0 {
+		return
+	}
+	v := &a.visits[len(a.visits)-1]
+	v.Kind, _, _ = verdict(a.sig)
+	v.Burst = a.sig.fastBurst
+	v.Change = a.sig.change
+	v.Actions = a.sig.actions
+	v.ActiveMs = a.sig.activeMs
+	v.SpanMs = a.sig.lastAction - a.sig.firstAction
+}
+
+// The headline describes the latest visit. Previous verdicts remain on the timeline.
 func (a *sourceAnalyzer) assessment() Assessment {
+	a.finishVisit()
 	kind, confidence, reasons := verdict(a.sig)
 	returning := len(a.visits) >= 2 || (a.sig.scanned && (a.sig.commands > 0 || a.sig.sessions > 0))
 	return Assessment{

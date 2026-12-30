@@ -175,6 +175,9 @@ func (pr *Protocol) Handle(s *server.Session) {
 			q.Body = ""
 		}
 		result := pr.board.Handle(q)
+		if result.Step != "" {
+			s.LogRaw("BOARD_STEP", result.Step)
+		}
 		if result.Action != nil {
 			s.LogBoard(result.Action)
 		}

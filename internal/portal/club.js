@@ -9,7 +9,7 @@ function loadClub(){
   }).then(function(data){
     if(seq!==clubSeq)return;
     clubData=data;
-    setNum('club_invites','Invitations · '+data.trail+' ordered sets · '+data.return+' other sets · '+data.terminal+' terminal · '+data.opened+' opened the board');
+    renderJourney(data);
     setNum('club_totals',quantity(data.topics,'topic')+' · '+data.replies+' '+(data.replies===1?'reply':'replies')+' · '+quantity(data.votes,'vote'));
     renderClub();
   }).catch(function(){if(seq===clubSeq)setNum('club_totals','Unable to refresh the board.');});
@@ -18,6 +18,8 @@ function renderClub(){
   var q=clubSearch.value.toLowerCase().trim(),recent=clubData.recent||[];
   var list=document.createDocumentFragment();
   recent.forEach(function(a){
+    var terminal=a.protocol==='ssh'||a.protocol==='telnet';
+    if(clubRoute!=='all' && terminal!==(clubRoute==='console'))return;
     if(q&&[a.ip,a.name,a.kind,a.room,a.title,a.text].join(' ').toLowerCase().indexOf(q)<0)return;
     var post=el('article','clubpost'),meta=el('div','clubmeta'),ip=el('button','jtopen',a.ip);
     ip.onclick=function(){openIP(a.ip);};
@@ -42,4 +44,49 @@ function showWebHints(hints){
   if(!keys.length)return;
   box.appendChild(el('small',null,'Web requests by likely product · ordinary traffic also counts'));
   keys.forEach(function(k){box.appendChild(el('span',null,k+' · '+hints[k]));});
+}
+
+var clubRoute='all',clubModes=document.querySelectorAll('#club_modes button');
+clubModes.forEach(function(b){
+  b.onclick=function(){
+    clubRoute=b.dataset.route;
+    clubModes.forEach(function(other){other.setAttribute('aria-pressed',String(other===b));});
+    renderJourney(clubData);
+    renderClub();
+  };
+});
+function renderJourney(data){
+  var steps=[['first','First reveal'],['next','Kept going'],['invited','Invited'],['opened','Opened'],['posted','Posted'],['returned','Came back']];
+  var cards=document.createDocumentFragment(),web=data.web||{},term=data.console||{};
+  function count(key){
+    return (clubRoute==='console'?0:web[key]||0)+(clubRoute==='web'?0:term[key]||0);
+  }
+  var peak=Math.max(1,...steps.map(function(s){return count(s[0]);}));
+  steps.forEach(function(s){
+    var n=count(s[0]),tile=el('div','innstep'),bar=el('i');
+    bar.style.width=(100*n/peak)+'%';
+    tile.append(el('span',null,s[1]),el('strong',null,n.toLocaleString()),bar);
+    cards.appendChild(tile);
+  });
+  document.getElementById('club_steps').replaceChildren(cards);
+  var label=clubRoute==='console'?'':(data.trail||0)+' ordered sets · '+(data.return||0)+' other sets · ';
+  if(clubRoute!=='web')label+=(data.terminal||0)+' terminal · ';
+  setNum('club_invites',label+count('opened')+' opened the board');
+}
+function visitTime(ms){
+  if(ms<1000)return ms+'ms';
+  var seconds=Math.round(ms/1000);
+  return seconds<60?seconds+'s':Math.floor(seconds/60)+'m '+seconds%60+'s';
+}
+function visitHistory(visits){
+  var wrap=el('div','visitlist');
+  visits.slice(-8).reverse().forEach(function(v){
+    var row=el('div','visitrow');
+    row.append(el('time',null,v.start.slice(5,10)+' '+hms(v.start)),el('strong',null,v.burst&&v.kind==='unknown'?'Rapid input':VERDICTLBL[v.kind]||v.kind));
+    if(v.change)row.appendChild(el('span','shift',v.change));
+    row.appendChild(el('div',null,quantity(v.actions,'action')+' · '+visitTime(v.active_ms)+' active est. · '+visitTime(v.span_ms)+' between first and last action'));
+    wrap.appendChild(row);
+  });
+  wrap.appendChild(el('small',null,'Newest '+Math.min(8,visits.length)+' · UTC. Commands, reveals and board actions only. Each gap adds up to 10s. Gaps over 30s count as idle. A change in pace cannot identify a person.'));
+  return wrap;
 }

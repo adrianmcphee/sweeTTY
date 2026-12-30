@@ -165,7 +165,7 @@ Flap {{.Fortune}} says…
 {{range .Topic.Messages}}<article class="msg"><div class="author">{{.Name}}<i>{{initial .Name}}</i><small>{{if eq .Name "LindsJT"}}Inn Keeper{{else if .Sig}}Regular{{else}}Guest{{end}}</small></div>
 <div class="pad"><span class="postdate">Posted {{.Date}}</span><p>{{.Text}}</p>{{if .Sig}}<span class="sig">{{.Sig}}</span>{{end}}</div></article>{{end}}
 {{if eq .Topic.ID "j14"}}<div class="notice">Megz99 sent in her own version! <a href="?game">Try the fortune teller</a></div>{{end}}
-<div id="latest">{{if and .Posts (not .Preview)}}<div class="notice">Thanx, {{.Name}}!! <a href="?pass">Print ur room key</a> · {{if ge .Posts 3}}<a href="?exclusive">See my Justin pic!!</a>{{else}}{{if eq .Posts 2}}<a href="?game">Play Meg’s fortune teller</a> · {{end}}{{.Posts}} of 3 posts for the members only pic.{{end}}</div>{{end}}</div></section>
+<div id="latest">{{if and .Posts (not .Preview)}}<div class="notice">Thanx, {{.Name}}!! {{if .Awaiting}}check back in a min!! <a href="?topic={{.Topic.ID}}#latest">Check 4 replies</a> · {{end}}<a href="?pass">Print ur room key</a> · {{if ge .Posts 3}}<a href="?exclusive">See my Justin pic!!</a>{{else}}{{if eq .Posts 2}}<a href="?game">Play Meg’s fortune teller</a> · {{end}}{{.Posts}} of 3 posts for the members only pic.{{end}}</div>{{end}}</div></section>
 {{else if not .New}}
 <section class="box"><h2><span>★</span> {{if .Find}}Search results for “{{.Find}}”{{else if .Room}}{{.Room}}{{else}}Latest discussions{{end}}</h2>
 <div class="thead"><span>Subject / Started by</span><span>Replies</span><span>Last post</span></div>

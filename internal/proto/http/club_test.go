@@ -81,8 +81,12 @@ func TestBoardLoopback(t *testing.T) {
 				t.Fatal(s)
 			}
 			get("/forum/?game=Red&flap=8")
+			steps := map[string]int{}
 			posts, reveals, invites, opens := 0, 0, 0, 0
 			for _, e := range readLog(t, path) {
+				if e.Event == "BOARD_STEP" {
+					steps[e.Data]++
+				}
 				if e.Headers["cookie"] != "" {
 					t.Fatal("cookie retained in event")
 				}
@@ -98,6 +102,9 @@ func TestBoardLoopback(t *testing.T) {
 				if e.Event == "HONEYTOKEN" && e.Note == "web-club:fortune" && e.Command == "The Just-Inn" {
 					reveals++
 				}
+			}
+			if steps["first"] != 1 || steps["next"] != 1 || steps["post"] != 1 || len(steps) != 3 {
+				t.Error(steps)
 			}
 			if posts != 1 || reveals != 1 || invites != 1 || opens != 1 {
 				t.Fatal(posts, reveals)

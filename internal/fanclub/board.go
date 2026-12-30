@@ -32,11 +32,11 @@ type contribution struct {
 	Msg                message
 }
 type reader struct {
-	opened  bool
-	IP      string
-	Expires time.Time
-	Vote    string
-	Posts   []contribution
+	opened, checked bool
+	IP              string
+	Expires         time.Time
+	Vote            string
+	Posts           []contribution
 }
 type Board struct {
 	name    string
@@ -57,7 +57,7 @@ type Response struct {
 	Type, Body, Location string
 	Opened               bool
 	Action               *event.BoardAction
-	Reveal               string
+	Reveal, Step         string
 }
 
 func reject(code int, detail string) Response {
@@ -91,6 +91,7 @@ func (b *Board) Handle(q Request) Response {
 	// A zero response leaves the ordinary web listener in charge of its
 	// own missing-page behavior, even for guessed aliases or malformed forms.
 	var mine reader
+	var owner *reader
 	var votes [3]int
 	opened := false
 	if !q.Preview {
@@ -117,6 +118,7 @@ func (b *Board) Handle(q Request) Response {
 			r.opened = true
 			opened = true
 		}
+		owner = r
 		mine = *r
 		mine.Posts = slices.Clone(r.Posts)
 		votes = b.votes
@@ -140,7 +142,16 @@ func (b *Board) Handle(q Request) Response {
 		}
 		return Response{Code: 200, Type: "image/jpeg", Body: string(loot.Photo(file))}
 	}
-	result := render(query, mine, votes, q.Preview)
+	now := time.Now()
+	result := renderAt(query, mine, votes, q.Preview, now)
+	if owner != nil && q.Method == "GET" && result.Code == 200 && len(query) == 1 && !mine.checked && mine.answeredPost(query.Get("topic"), now) >= 0 {
+		b.mu.Lock()
+		if !owner.checked {
+			owner.checked = true
+			result.Step = "return"
+		}
+		b.mu.Unlock()
+	}
 	result.Opened = opened
 	return result
 }
@@ -229,15 +240,20 @@ func (r *reader) submit(f url.Values, now time.Time) Response {
 		a.Name = name
 		a.Text = text
 		r.Posts = append(r.Posts, contribution{now, strings.Clone(id), a.Room, a.Title, message{name, text, "", "Nov 20, 1999"}})
+		if len(r.Posts) == 1 {
+			resp.Step = "post"
+		}
 		resp.Location = "/forum/?topic=" + id + "#latest"
 	}
 	return resp
 }
 
 // Copy before appending, including when a seed slice has spare capacity.
-func topics(r reader) []thread {
+func topics(r reader) []thread { return topicsAt(r, time.Now()) }
+
+func topicsAt(r reader, now time.Time) []thread {
 	list := slices.Clone(archive)
-	answered := map[string]bool{}
+
 	for i, p := range r.Posts {
 		t := thread{ID: p.Topic, Room: p.Room, Title: p.Title}
 		for i, old := range list {
@@ -248,19 +264,8 @@ func topics(r reader) []thread {
 			}
 		}
 		t.Messages = append(slices.Clip(t.Messages), p.Msg)
-		// Simulate one regular checking back in each conversation. Derive
-		// it on read, without timers, extra writes or synthetic log events.
-		if !answered[p.Topic] && time.Since(p.Posted) >= 45*time.Second {
-			answered[p.Topic] = true
-			next := i + 1
-			for next < len(r.Posts) && r.Posts[next].Topic != p.Topic {
-				next++
-			}
-			if next == len(r.Posts) || r.Posts[next].Posted.Sub(p.Posted) >= 45*time.Second {
-				t.Messages = append(t.Messages, regularReply(p.Topic, p.Room))
-			} else {
-				answered[p.Topic] = false
-			}
+		if r.answeredPost(p.Topic, now) == i {
+			t.Messages = append(t.Messages, replyTo(p))
 		}
 		list = append([]thread{t}, list...)
 	}
@@ -279,7 +284,7 @@ var view = template.Must(template.New("club").Funcs(template.FuncMap{
 
 type pageData struct {
 	Preview, Directory, New, Pass, Photo bool
-	Game                                 bool
+	Game, Awaiting                       bool
 	Color, Fortune                       string
 	Flaps                                []string
 	Name, Room, Find, Vote               string
@@ -301,7 +306,7 @@ func flaps(color string) []string {
 	return nil
 }
 
-func render(q url.Values, r reader, votes [3]int, preview bool) Response {
+func renderAt(q url.Values, r reader, votes [3]int, preview bool, now time.Time) Response {
 	d := pageData{Preview: preview, Members: members, Rooms: rooms, Choices: choices, Votes: votes, Posts: len(r.Posts), Vote: r.Vote, Room: q.Get("room"), Find: field(q.Get("find"), 40)}
 	if d.Posts > 0 {
 		d.Name = r.Posts[d.Posts-1].Msg.Name
@@ -325,10 +330,16 @@ func render(q url.Values, r reader, votes [3]int, preview bool) Response {
 	if d.Room != "" && !slices.Contains(rooms, d.Room) {
 		return reject(404, "Board unavailable.")
 	}
-	for _, t := range topics(r) {
+	for _, t := range topicsAt(r, now) {
 		d.Total += len(t.Messages)
 		if t.ID == q.Get("topic") {
 			d.Topic = &t
+			for _, post := range r.Posts {
+				if post.Topic == t.ID {
+					d.Awaiting = r.answeredPost(t.ID, now) < 0
+					break
+				}
+			}
 		}
 		if d.Room != "" && d.Room != t.Room {
 			continue

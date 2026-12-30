@@ -20,22 +20,25 @@ const overviewSourceCap = 300
 // whether it ever just bare-scanned, and the client strings it presented. Country
 // and scope come from the portal-plane resolver, never the honeypot process.
 type overviewSource struct {
-	IP         string   `json:"ip"`
-	Country    string   `json:"country,omitempty"`
-	ASN        uint32   `json:"asn,omitempty"`
-	Org        string   `json:"org,omitempty"`
-	Scope      string   `json:"scope"`
-	Events     int      `json:"events"`
-	Sessions   int      `json:"sessions"`
-	FirstSeen  string   `json:"first_seen"`
-	LastSeen   string   `json:"last_seen"`
-	Protocols  []string `json:"protocols,omitempty"`
-	Ports      []int    `json:"ports,omitempty"`
-	Scanned    bool     `json:"scanned"`
-	Kind       string   `json:"kind,omitempty"`
-	Confidence int      `json:"confidence,omitempty"`
-	Visits     int      `json:"visits,omitempty"`
-	Returning  bool     `json:"returning,omitempty"`
+	BoardActivity bool     `json:"board_activity,omitempty"`
+	Change        string   `json:"change,omitempty"`
+	ActiveMs      int64    `json:"active_ms"`
+	IP            string   `json:"ip"`
+	Country       string   `json:"country,omitempty"`
+	ASN           uint32   `json:"asn,omitempty"`
+	Org           string   `json:"org,omitempty"`
+	Scope         string   `json:"scope"`
+	Events        int      `json:"events"`
+	Sessions      int      `json:"sessions"`
+	FirstSeen     string   `json:"first_seen"`
+	LastSeen      string   `json:"last_seen"`
+	Protocols     []string `json:"protocols,omitempty"`
+	Ports         []int    `json:"ports,omitempty"`
+	Scanned       bool     `json:"scanned"`
+	Kind          string   `json:"kind,omitempty"`
+	Confidence    int      `json:"confidence,omitempty"`
+	Visits        int      `json:"visits,omitempty"`
+	Returning     bool     `json:"returning,omitempty"`
 }
 
 // portStat is one listener port's exposure: how many events landed on it and how
@@ -116,6 +119,9 @@ func (p *Portal) overviewSnapshot() map[string]any {
 		if sig := o.sigBySrc[src]; sig != nil {
 			kind, conf, _ := verdict(*sig)
 			row.Kind = kind
+			row.Change = sig.change
+			row.BoardActivity = sig.engaged
+			row.ActiveMs = sig.activeMs
 			row.Confidence = conf
 			row.Returning = o.visitCnt[src] >= 2 || (row.Scanned && (sig.commands > 0 || sig.sessions > 0))
 		}

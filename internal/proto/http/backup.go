@@ -49,6 +49,9 @@ func (pr *Protocol) backup(s *server.Session, method, route string, plain bool, 
 			}
 		}
 		if s != nil && !visit.Head && invite.ShowCard {
+			if invite.Step != "" {
+				s.LogRaw("BOARD_STEP", invite.Step)
+			}
 			if invite.Reason != "" {
 				s.LogRaw("BOARD_INVITE", invite.Reason)
 			}

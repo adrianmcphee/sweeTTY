@@ -112,3 +112,18 @@ func TestInnTerminals(t *testing.T) {
 		}
 	}
 }
+
+func TestTerminalReturnOnce(t *testing.T) {
+	var line Terminal
+	var c scriptedConsole
+	var steps []string
+	line.OnStep = func(step string) { steps = append(steps, step) }
+	c.play(&line, "g", "r", "TapeDeck", "mom taped over Justin", "q")
+	line.r.Posts[0].Posted = time.Now().Add(-time.Minute)
+	if got := c.play(&line, "g", "", "b", "g", "q"); !strings.Contains(got, "TAXES 97") {
+		t.Fatal("missing tape reply")
+	}
+	if strings.Join(steps, ",") != "post,return" || len(c.actions) != 1 {
+		t.Fatalf("milestones %v, posts %d", steps, len(c.actions))
+	}
+}

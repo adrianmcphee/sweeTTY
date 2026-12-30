@@ -19,7 +19,21 @@ type clubPost struct {
 	Time     string `json:"time"`
 	Recorded bool   `json:"recorded"`
 }
+
+// These counters describe once-only milestones, never page views. The
+// board counts within its private reader state, so no visitor ID is logged.
+type journey struct {
+	First    int `json:"first"`
+	Next     int `json:"next"`
+	Invited  int `json:"invited"`
+	Opened   int `json:"opened"`
+	Posted   int `json:"posted"`
+	Returned int `json:"returned"`
+}
+
 type clubProj struct {
+	Web      journey    `json:"web"`
+	Console  journey    `json:"console"`
 	Trail    int        `json:"trail"`
 	Return   int        `json:"return"`
 	Terminal int        `json:"terminal"`
@@ -33,8 +47,25 @@ type clubProj struct {
 func (c *clubProj) total() int { return c.Topics + c.Replies + c.Votes }
 
 func (c *clubProj) fold(e event.Entry) {
+	j := &c.Web
+	if e.Protocol == "ssh" || e.Protocol == "telnet" || e.Data == "terminal" {
+		j = &c.Console
+	}
 	switch e.Event {
+	case "BOARD_STEP":
+		switch e.Data {
+		case "first":
+			j.First++
+		case "next":
+			j.Next++
+		case "post":
+			j.Posted++
+		case "return":
+			j.Returned++
+		}
+		return
 	case "BOARD_INVITE":
+		j.Invited++
 		if e.Data == "trail" {
 			c.Trail++
 		} else if e.Data == "return" {
@@ -44,6 +75,7 @@ func (c *clubProj) fold(e event.Entry) {
 		}
 		return
 	case "BOARD_OPEN":
+		j.Opened++
 		c.Opened++
 		return
 	}

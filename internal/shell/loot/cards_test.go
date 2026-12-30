@@ -50,3 +50,14 @@ func TestCardCatalog(t *testing.T) {
 		next = card.Next
 	}
 }
+
+func TestSignedTape(t *testing.T) {
+	for _, c := range cards {
+		if !strings.Contains(c.HTML, c.label()) || !strings.Contains(c.Plain, c.label()) {
+			t.Fatal(c.Name)
+		}
+		if strings.Contains(c.HTML, "Linds") || strings.Contains(c.HTML, "/guestbook") || strings.Count(c.InvitedHTML, `href="/guestbook"`) != 1 || strings.Index(c.InvitedHTML, `href="/guestbook"`) > strings.Index(c.InvitedHTML, `class="jtnext"`) || len(c.InvitedHTML) > 78<<10 {
+			t.Fatal("wrong invitation", c.Name)
+		}
+	}
+}

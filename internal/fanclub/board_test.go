@@ -230,3 +230,93 @@ func TestMagazineArchive(t *testing.T) {
 		}
 	}
 }
+
+func TestInnPersonalReplies(t *testing.T) {
+	for text, want := range map[string]string{
+		"does ne1 know if theres a repeat? my mom taped ER over the last 10 mins :(": "TAXES 97",
+		"where are the taxes?":         "DO NOT TOUCH",
+		"any POSTERS??":                "eyebrow",
+		"the printer is broken":        "librarian",
+		"i got tickets":                "PARTIAL VIEW",
+		"blue shades":                  "dentist",
+		"mom picked up the phone line": "forehead",
+		"I am a posterity enthusiast":  "mint on ur pillow",
+	} {
+		got := replyTo(contribution{Topic: "first", Msg: message{Text: text + " <private>"}})
+		if !strings.Contains(got.Text, want) || strings.Contains(got.Text, "<private>") {
+			t.Errorf("%q: %s", text, got.Text)
+		}
+	}
+	now := time.Now()
+	r := reader{Posts: []contribution{{Posted: now, Topic: "first"}, {Posted: now.Add(10 * time.Second), Topic: "first"}}}
+	if r.answeredPost("first", now.Add(54*time.Second)) != -1 || r.answeredPost("first", now.Add(55*time.Second)) != 1 {
+		t.Fatal("correction should delay the reply")
+	}
+	r.Posts = append(r.Posts, contribution{Topic: "first", Posted: now.Add(time.Minute)})
+	if r.answeredPost("first", now.Add(2*time.Minute)) != 1 {
+		t.Fatal("later message replaced the original reply")
+	}
+}
+
+func TestInnReturnOnce(t *testing.T) {
+	var b Board
+	q := submit("name=TapeDeck&topic=first&text=last+10+mins")
+	q.Cookie = inviteReader(t, &b)
+	if b.Handle(q).Step != "post" || b.Handle(q).Step != "" {
+		t.Fatal("only the first post counts")
+	}
+	req := Request{Method: "GET", IP: q.IP, Cookie: q.Cookie, Target: "/forum/?topic=first"}
+	if got := b.Handle(req); got.Step != "" || !strings.Contains(got.Body, "Check 4 replies") {
+		t.Fatal("missing invitation to check back")
+	}
+	r := b.readers[b.key(req.Cookie)]
+	for i := range r.Posts {
+		r.Posts[i].Posted = time.Now().Add(-time.Minute)
+	}
+	for _, url := range []string{"/forum/", "/forum/?topic=wakeup", "/forum/?photo=blue", "/forum/?topic=first&game=Blue"} {
+		other := req
+		other.Target = url
+		if b.Handle(other).Step != "" {
+			t.Errorf("%q counted as a return", url)
+		}
+	}
+	head := req
+	head.Method = "HEAD"
+	if b.Handle(head).Step != "" {
+		t.Fatal("HEAD counted")
+	}
+	got := make(chan Response, 8)
+	for range 8 {
+		go func() { got <- b.Handle(req) }()
+	}
+	count := 0
+	for range 8 {
+		res := <-got
+		if res.Step == "return" {
+			count++
+		}
+		if !strings.Contains(res.Body, "TAXES 97") || res.Action != nil {
+			t.Fatal("wrong response")
+		}
+	}
+	if count != 1 {
+		t.Fatalf("got %d return events", count)
+	}
+}
+
+func TestMilestoneAliases(t *testing.T) {
+	var b Board
+	v := Visit{IP: "192.0.2.1"}
+	now := time.Now()
+	v.Cookie, _, _ = strings.Cut(b.Visit(v, 0, now).Cookie, ";")
+	v.Head = true
+	if b.Visit(v, 1, now).Step != "" {
+		t.Fatal("HEAD")
+	}
+	v.Head = false
+	for i, step := range []int{1, 1, 1, 2, 2, 3, 4} {
+		if got := b.Visit(v, step, now).Step; got != map[int]string{0: "first", 3: "next"}[i] {
+			t.Fatalf("read %d: %s", i, got)
+		}
+	}
+}
