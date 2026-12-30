@@ -320,3 +320,41 @@ func TestMilestoneAliases(t *testing.T) {
 		}
 	}
 }
+
+func TestInnMailbox(t *testing.T) {
+	var b Board
+	q := submit("name=VCR99&topic=first&text=missed+the+end")
+	q.Cookie = inviteReader(t, &b)
+	r := b.readers[b.key(q.Cookie)]
+	read := func(path string) Response {
+		return b.Handle(Request{Method: "GET", IP: q.IP, Cookie: q.Cookie, Target: "/forum/" + path})
+	}
+	if read("?photo=blue").Opened || read("?topic=bad").Opened || !read("?members").Opened || read("").Opened {
+		t.Fatal("first page accounting")
+	}
+	if b.Handle(q).Code != 303 {
+		t.Fatal("first post")
+	}
+	q.Body = "name=VCR99&room=Photo+swaps&title=Double+prints+%3C3&text=plz"
+	if b.Handle(q).Code != 303 {
+		t.Fatal("second post")
+	}
+	if strings.Contains(read("").Body, "u got mail!!") || strings.Contains(read("?topic=wakeup").Body, "Thanx, VCR99") {
+		t.Fatal("premature notice")
+	}
+	for i := range r.Posts {
+		r.Posts[i].Posted = time.Now().Add(-time.Minute)
+	}
+	if page := read(""); page.Step != "" || !strings.Contains(page.Body, "Double prints &lt;3") || !strings.Contains(page.Body, "?topic=post2#newmail") {
+		t.Fatal("missing subject or wrong order")
+	}
+	if page := read("?topic=post2"); page.Step != "return" || !strings.Contains(page.Body, "the drugstore") || !strings.Contains(page.Body, `id="newmail"`) || !strings.Contains(page.Body, "?topic=first#newmail") {
+		t.Fatal("first return and next letter")
+	}
+	if page := read("?topic=first"); page.Step != "" || strings.Contains(page.Body, "u got mail!!") || !strings.Contains(page.Body, "TAXES 97") {
+		t.Fatal("second read")
+	}
+	if strings.Contains(read("").Body, "u got mail!!") {
+		t.Fatal("read mail reappeared")
+	}
+}

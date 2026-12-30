@@ -127,3 +127,16 @@ func TestTerminalReturnOnce(t *testing.T) {
 		t.Fatalf("milestones %v, posts %d", steps, len(c.actions))
 	}
 }
+
+func TestTerminalMail(t *testing.T) {
+	var line Terminal
+	var c scriptedConsole
+	c.play(&line, "g", "r", "TapeDeck", "My locker", "q")
+	line.r.Posts[0].Posted = time.Now().Add(-time.Minute)
+	if got := c.play(&line, "m", "m", "q"); !strings.Contains(got, "U got [M]ail!!") || !strings.Contains(got, "janitor") || !strings.Contains(got, "No new mail") {
+		t.Fatal("missing mail or repeated notification")
+	}
+	if got := c.play(&line, "q"); strings.Contains(got, "U got [M]ail!!") {
+		t.Fatal("redial reset mail")
+	}
+}

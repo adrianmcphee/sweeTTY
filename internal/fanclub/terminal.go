@@ -137,6 +137,9 @@ func (t *Terminal) Run(console Console, reveal func(string), colorPhoto func() s
 				t.OnStep("return")
 			}
 		}
+		if note := t.r.nextMail(now, ""); note != nil {
+			c.wrap(pink, "", "  U got [M]ail!! "+note.From+" wrote back in "+note.Subject)
+		}
 		show = false
 		menu := "  # Read  [G]uestbook  [N]ew  [V]ote  [A]rt  [B]oard  [Q]uit"
 		if t.topic != "" {
@@ -169,6 +172,13 @@ func (t *Terminal) Run(console Console, reveal func(string), colorPhoto func() s
 			show = true
 		case "":
 			show = true
+		case "m":
+			if note := t.r.nextMail(time.Now(), ""); note != nil {
+				t.topic = note.Topic
+				show = true
+			} else {
+				c.Writeln("No new mail. Mom, get OFF the phone!!")
+			}
 		case "g":
 			t.topic = "first"
 			show = true

@@ -33,6 +33,7 @@ type contribution struct {
 }
 type reader struct {
 	opened, checked bool
+	seen            [maxPosts]bool
 	IP              string
 	Expires         time.Time
 	Vote            string
@@ -93,7 +94,6 @@ func (b *Board) Handle(q Request) Response {
 	var mine reader
 	var owner *reader
 	var votes [3]int
-	opened := false
 	if !q.Preview {
 		now := time.Now()
 		b.mu.Lock()
@@ -113,10 +113,6 @@ func (b *Board) Handle(q Request) Response {
 				return reject(400, "Bad request")
 			}
 			return b.post(q, r, now)
-		}
-		if q.Method == "GET" && q.Target == "/forum/" && !r.opened {
-			r.opened = true
-			opened = true
 		}
 		owner = r
 		mine = *r
@@ -144,15 +140,18 @@ func (b *Board) Handle(q Request) Response {
 	}
 	now := time.Now()
 	result := renderAt(query, mine, votes, q.Preview, now)
-	if owner != nil && q.Method == "GET" && result.Code == 200 && len(query) == 1 && !mine.checked && mine.answeredPost(query.Get("topic"), now) >= 0 {
+	if owner != nil && q.Method == "GET" && result.Code == 200 {
 		b.mu.Lock()
-		if !owner.checked {
-			owner.checked = true
+		// Count a successful page even when a bookmark skips the index.
+		if !owner.opened {
+			owner.opened = true
+			result.Opened = true
+		}
+		if len(query) == 1 && len(query["topic"]) == 1 && owner.checkBack(query.Get("topic"), now) {
 			result.Step = "return"
 		}
 		b.mu.Unlock()
 	}
-	result.Opened = opened
 	return result
 }
 
@@ -285,7 +284,9 @@ var view = template.Must(template.New("club").Funcs(template.FuncMap{
 
 type pageData struct {
 	Preview, Directory, New, Pass, Photo bool
-	Game, Awaiting                       bool
+	Game, Awaiting, Participated         bool
+	Mail                                 *mail
+	Answer                               *message
 	Color, Fortune                       string
 	Flaps                                []string
 	Name, Room, Find, Vote               string
@@ -337,7 +338,13 @@ func renderAt(q url.Values, r reader, votes [3]int, preview bool, now time.Time)
 			d.Topic = &t
 			for _, post := range r.Posts {
 				if post.Topic == t.ID {
-					d.Awaiting = r.answeredPost(t.ID, now) < 0
+					d.Participated = true
+					idx := r.answeredPost(t.ID, now)
+					d.Awaiting = idx < 0
+					if idx >= 0 {
+						reply := replyTo(r.Posts[idx])
+						d.Answer = &reply
+					}
 					break
 				}
 			}
@@ -357,6 +364,9 @@ func renderAt(q url.Values, r reader, votes [3]int, preview bool, now time.Time)
 	}
 	if q.Has("topic") && d.Topic == nil {
 		return reject(404, "Topic unavailable.")
+	}
+	if !preview {
+		d.Mail = r.nextMail(now, q.Get("topic"))
 	}
 	var out bytes.Buffer
 	if err := view.Execute(&out, d); err != nil {
