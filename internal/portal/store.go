@@ -41,7 +41,7 @@ type store struct {
 	ov   overviewProj
 	ht   honeytokenProj
 	pay  payloadProj
-	club clubProj
+	club clubBook
 	live liveProj
 }
 
@@ -139,7 +139,7 @@ func (st *store) reset() {
 	st.ov = overviewProj{}
 	st.ht = honeytokenProj{}
 	st.pay = payloadProj{}
-	st.club = clubProj{}
+	st.club = clubBook{}
 	st.live = liveProj{}
 }
 

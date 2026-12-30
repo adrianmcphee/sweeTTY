@@ -32,7 +32,11 @@
 #club_modes button{background:transparent;color:#c6bed7;font:inherit;cursor:pointer;border:none;padding:6px 11px;border-radius:6px}
 #club_modes [aria-pressed=true]{background:#553457;color:#ffe1ef}
 #club_steps{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:12px 0 8px}
-.innstep{color:#c6bed7;min-width:0;background:linear-gradient(#393343,#393343) bottom/100% 3px no-repeat}
+.clubtools{display:flex;align-items:center;background:var(--panel2)}
+#club_reset{white-space:nowrap;margin:5px 0 5px 10px;color:#fecbe7}
+.innstep:hover,.innstep:focus-visible{background-color:#2d273b;color:white}
+.innstep[aria-pressed=true]{background-color:#3a2a46;color:#fff;outline:1px solid #ecb5db;outline-offset:2px}
+.innstep{border:none;text-align:left;cursor:pointer;font:inherit;padding:5px 6px 0;border-radius:4px 4px 0 0;color:#c6bed7;min-width:0;background:linear-gradient(#393343,#393343) bottom/100% 3px no-repeat}
 .innstep strong{display:block;color:#ffdcf0;font:600 19px/1.65 var(--mono);overflow-wrap:anywhere}
 .innstep i{display:block;height:3px;background:#e894c8}
 .innstep:nth-child(n+4) i{background:#6dd9ce}
@@ -47,7 +51,7 @@
 .visitrow div{width:100%}
 .visitlist small{font-size:11px}
 @media(max-width:680px),(max-height:650px){
-#club_steps{grid-template-columns:repeat(3,1fr)}
+#club_steps{grid-template-columns:repeat(3,1fr);gap:7px}.innstep{padding:3px 1px 0}#club_reset{font-size:11px}
 #view_club .panel{overflow:auto}
 #club_feed{overflow:visible;flex:none}
 #club_journey{padding:10px 12px}

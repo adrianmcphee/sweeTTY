@@ -119,3 +119,53 @@ func TestEngagementFunnel(t *testing.T) {
 		}
 	}
 }
+
+func TestClubDrilldown(t *testing.T) {
+	p := newTestPortal(t)
+	eventAt := func(proto, ev, data string, i int) {
+		appendLog(t, p, fmt.Sprintf(`{"event":"%s","protocol":"%s","data":"%s","src_ip":"192.0.2.%d","session":"note%d","board":{"kind":"Reply","name":"TapeDeck","text":"private%d"}}`, ev, proto, data, i, i, i))
+	}
+	for _, e := range []string{"BOARD_INVITE", "BOARD_OPEN", "BOARD_POST"} {
+		eventAt("telnet", e, "terminal", 9)
+	}
+	for _, step := range []string{"first", "next", "post", "return"} {
+		eventAt("ssh", "BOARD_STEP", step, 9)
+	}
+	for i := range clubLimit + 2 {
+		eventAt("http", "BOARD_POST", "", i)
+		eventAt("http", "BOARD_STEP", "return", i)
+	}
+	get := func(filter string) clubProj {
+		var got clubProj
+		if err := json.Unmarshal([]byte(storeGet(t, p, "/dashboard/fanclub?"+filter)), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if c := get("route=console"); c.Replies != 1 || c.Web.First != 0 || len(c.Recent) != 1 || c.Recent[0].Text != "private9" {
+		t.Fatal("lost earlier terminal message")
+	}
+	for stage, label := range stageLabels {
+		c := get("route=console&stage=" + stage)
+		if len(c.Recent) != 1 || c.Recent[0].Title != label || c.Recent[0].Text != "" || c.Recent[0].Session != "note9" || c.Recent[0].IP != "192.0.2.9" {
+			t.Fatalf("incorrect %s sample", stage)
+		}
+	}
+	if c := get("route=web&stage=returned"); c.Replies != clubLimit+2 || len(c.Recent) != clubLimit || c.Recent[0].Session != "note49" || c.Recent[clubLimit-1].Session != "note2" {
+		t.Fatal("web window")
+	}
+	if c := get("route=all"); c.Replies != clubLimit+3 || len(c.Recent) != clubLimit {
+		t.Fatal("incorrect global totals")
+	}
+	for _, bad := range []string{"route=bad", "stage=unexpected"} {
+		if dashGet(t, p, "/dashboard/fanclub?"+bad).Code != 400 {
+			t.Fatal("invalid filter accepted")
+		}
+	}
+	if err := os.WriteFile(p.cfg.LogFile, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if c := get("route=console&stage=returned"); len(c.Recent) > 0 || c.Console.Returned != 0 {
+		t.Fatal("stale visit after rotation")
+	}
+}

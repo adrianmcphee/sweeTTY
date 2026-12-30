@@ -31,7 +31,47 @@ type journey struct {
 	Returned int `json:"returned"`
 }
 
+// Keep route-specific windows so a busy web log never displaces the
+// last terminal message. Stage keys are fixed below, never supplied by a visitor.
+type clubBook struct {
+	clubProj
+	web, console clubProj
+}
+
+func terminalEntry(e event.Entry) bool {
+	return e.Protocol == "ssh" || e.Protocol == "telnet" || e.Data == "terminal"
+}
+
+func (b *clubBook) fold(e event.Entry) {
+	if !strings.HasPrefix(e.Event, "BOARD_") {
+		return
+	}
+	b.clubProj.fold(e)
+	if terminalEntry(e) {
+		b.console.fold(e)
+	} else {
+		b.web.fold(e)
+	}
+}
+
+var stageLabels = map[string]string{
+	"first":    "First reveal",
+	"next":     "Second distinct reveal",
+	"invited":  "Earned an invitation",
+	"opened":   "Opened The Just-Inn",
+	"posted":   "First contribution",
+	"returned": "Reopened a thread with a reply",
+}
+
+func latest(list []clubPost, item clubPost) []clubPost {
+	if len(list) == clubLimit {
+		list = slices.Delete(list, 0, 1)
+	}
+	return append(list, item)
+}
+
 type clubProj struct {
+	stages   map[string][]clubPost
 	Web      journey    `json:"web"`
 	Console  journey    `json:"console"`
 	Trail    int        `json:"trail"`
@@ -48,35 +88,50 @@ func (c *clubProj) total() int { return c.Topics + c.Replies + c.Votes }
 
 func (c *clubProj) fold(e event.Entry) {
 	j := &c.Web
-	if e.Protocol == "ssh" || e.Protocol == "telnet" || e.Data == "terminal" {
+	if terminalEntry(e) {
 		j = &c.Console
 	}
+	stage := ""
 	switch e.Event {
 	case "BOARD_STEP":
 		switch e.Data {
 		case "first":
 			j.First++
+			stage = "first"
 		case "next":
 			j.Next++
+			stage = "next"
 		case "post":
 			j.Posted++
+			stage = "posted"
 		case "return":
 			j.Returned++
+			stage = "returned"
 		}
-		return
 	case "BOARD_INVITE":
 		j.Invited++
-		if e.Data == "trail" {
+		stage = "invited"
+		switch e.Data {
+		case "trail":
 			c.Trail++
-		} else if e.Data == "return" {
+		case "return":
 			c.Return++
-		} else if e.Data == "terminal" {
+		case "terminal":
 			c.Terminal++
 		}
-		return
 	case "BOARD_OPEN":
 		j.Opened++
 		c.Opened++
+		stage = "opened"
+	}
+	if stage != "" {
+		if c.stages == nil {
+			c.stages = make(map[string][]clubPost)
+		}
+		c.stages[stage] = latest(c.stages[stage], clubPost{
+			BoardAction: event.BoardAction{Kind: "Milestone", Title: stageLabels[stage]},
+			IP:          srcOf(e), Protocol: e.Protocol, Session: e.Session, Time: e.Time,
+		})
 		return
 	}
 	if e.Event != "BOARD_POST" || e.Board == nil {
@@ -92,16 +147,29 @@ func (c *clubProj) fold(e event.Entry) {
 	default:
 		return
 	}
-	if len(c.Recent) == clubLimit {
-		c.Recent = slices.Delete(c.Recent, 0, 1)
-	}
-	c.Recent = append(c.Recent, clubPost{BoardAction: *e.Board, IP: srcOf(e), Protocol: e.Protocol, Session: e.Session, Time: e.Time})
+	c.Recent = latest(c.Recent, clubPost{BoardAction: *e.Board, IP: srcOf(e), Protocol: e.Protocol, Session: e.Session, Time: e.Time})
 }
 
-func (p *Portal) clubActivity(w http.ResponseWriter, _ *http.Request) {
+func (p *Portal) clubActivity(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	route, stage := q.Get("route"), q.Get("stage")
+	if (route != "" && route != "all" && route != "web" && route != "console") || (stage != "" && stageLabels[stage] == "") {
+		http.Error(w, "Unknown board filter", http.StatusBadRequest)
+		return
+	}
 	p.store.mu.Lock()
 	p.syncStoreLocked()
-	out := p.store.club
+	out := p.store.club.clubProj
+	switch route {
+	case "web":
+		out = p.store.club.web
+	case "console":
+		out = p.store.club.console
+	}
+	if stage != "" {
+		out.Recent = out.stages[stage]
+	}
+	out.stages = nil
 	out.Recent = slices.Clone(out.Recent)
 	p.store.mu.Unlock()
 

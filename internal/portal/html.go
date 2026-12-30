@@ -520,9 +520,10 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 <div id="club_modes" role="group" aria-label="Count visits by route"><button type="button" aria-pressed="true" data-route="all">All</button><button type="button" aria-pressed="false" data-route="web">Web</button><button type="button" aria-pressed="false" data-route="console">Terminal</button></div></div>
 <div id="club_steps"></div>
 <div id="club_invites"></div>
-<details><summary>How visits count</summary>Each step counts once per browser trail or backup shell in the current log. A second distinct reveal counts as continuing. A return means opening a posted thread once a reply is ready. Votes and fictional posts do not count as contributors. Older logs and log rotation can leave gaps.</details>
+<details><summary>How visits count</summary>Select a step to see the latest 48 visits that reached it. Each step counts once per browser trail or backup shell in the current log. A second distinct reveal counts as continuing. A return means opening a posted thread once a reply is ready. Votes and fictional posts do not count as contributors. Older logs and log rotation can leave gaps.</details>
 </section>
-<input class="fsearch" type="search" id="club_search" aria-label="Filter fan club activity" placeholder="Search the latest 48 by name, message or IP">
+<div class="clubtools"><button type="button" class="fbtn" id="club_reset" hidden>← Posts &amp; votes</button>
+<input class="fsearch" type="search" id="club_search" aria-label="Filter fan club activity" placeholder="Search 48 posts by name, text or IP"></div>
 <div id="club_feed"></div></div></section>
 <section class="view" id="view_honeytokens">
 <div class="panel">
@@ -566,8 +567,8 @@ button.navitem{width:100%;border:0;background:none;text-align:left;font:inherit}
 </div>
 
 <div id="backdrop"></div>
-<aside id="detail">
-<div class="drawerhead"><div class="grow"><div class="dtitle" id="detail_ip"></div><div class="dsub" id="detail_sub"></div></div><button class="iconbtn" id="detail_close"><span data-icon="close"></span></button></div>
+<aside id="detail" role="dialog" aria-labelledby="detail_ip">
+<div class="drawerhead"><div class="grow"><div class="dtitle" id="detail_ip"></div><div class="dsub" id="detail_sub"></div></div><button class="iconbtn" id="detail_close" aria-label="Close source history"><span data-icon="close"></span></button></div>
 <div id="detailbody"></div>
 </aside>
 
@@ -1179,14 +1180,17 @@ return div;
 var detailEl=document.getElementById('detail');
 var detailBody=document.getElementById('detailbody');
 var backdrop=document.getElementById('backdrop');
-var drawerVersion=0,drawerRequest=null;
-function closeDrawer(){detailIP=null;drawerVersion++;if(drawerRequest)drawerRequest.abort();drawerRequest=null;detailEl.classList.remove('open');backdrop.classList.remove('open');}
+var drawerVersion=0,drawerRequest=null,drawerOrigin=null;
+function closeDrawer(){detailIP=null;drawerVersion++;if(drawerRequest)drawerRequest.abort();drawerRequest=null;detailEl.classList.remove('open');backdrop.classList.remove('open');
+if(drawerOrigin&&drawerOrigin.isConnected)drawerOrigin.focus({preventScroll:true});
+drawerOrigin=null;
+}
 document.getElementById('detail_close').addEventListener('click',closeDrawer);
 backdrop.addEventListener('click',closeDrawer);
 
 function openIP(ip){
 if(!ip)return;
-closeDrawer();detailIP=ip;
+closeDrawer();drawerOrigin=document.activeElement;detailIP=ip;
 refreshDetail(true);
 }
 function scheduleDetailRefresh(){if(detailT)return;detailT=setTimeout(function(){detailT=0;refreshDetail(false);},1000);}
@@ -1347,6 +1351,7 @@ detailBody.appendChild(line);
 }
 if(!preserve)detailBody.scrollTop=0;
 detailEl.classList.add('open');backdrop.classList.add('open');
+if(!preserve)document.getElementById('detail_close').focus({preventScroll:true});
 }
 
 function addReplayLink(it,id){
@@ -1376,7 +1381,9 @@ document.getElementById('replay_foot').classList.remove('live');
 }
 document.getElementById('replay_close').addEventListener('click',closeTheater);
 replayEl.addEventListener('click',function(e){if(e.target===replayEl)closeTheater();});
-document.addEventListener('keydown',function(e){if(e.key==='Escape'&&replayEl.classList.contains('open'))closeTheater();});
+document.addEventListener('keydown',function(e){if(e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]'))return;
+if(replayEl.classList.contains('open'))closeTheater();
+else if(detailIP)closeDrawer();});
 
 function openTheater(id,kind){
 closeTheater();
