@@ -122,7 +122,7 @@ func (p *Portal) clubActivity(w http.ResponseWriter, _ *http.Request) {
 func previewClub(w http.ResponseWriter, r *http.Request) {
 	var b fanclub.Board
 	resp := b.Handle(fanclub.Request{Method: r.Method, Target: r.URL.RequestURI(), Preview: true})
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 	writeData(w, resp.Code, resp.Type, []byte(resp.Body))
 }
 

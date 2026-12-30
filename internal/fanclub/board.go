@@ -276,6 +276,7 @@ func topicsAt(r reader, now time.Time) []thread {
 var page string
 
 var view = template.Must(template.New("club").Funcs(template.FuncMap{
+	"portrait":      func(name string) template.URL { return portraits()[name] },
 	"photosForPoll": func() []string { return []string{"blue", "vest", "tips"} },
 	"last":          func(t thread) message { return t.Messages[len(t.Messages)-1] },
 	"replies":       func(t thread) int { return len(t.Messages) - 1 },

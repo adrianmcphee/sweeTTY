@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><link rel="icon" href="data:,"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Just-Inn ★ Justin Timberlake Fan Club :: Message Board</title>
 <style>
 *{box-sizing:border-box}
@@ -112,7 +112,7 @@ h1{font-size:min(10.6vw,52px)}
 <div class="top"><span>★ THE UNOFFICIAL JUSTIN TIMBERLAKE FAN CLUB</span><span>Saturday, November 20, 1999</span></div>
 <header class="banner"><div><h1><span>The</span> Just-Inn<sup>★</sup></h1><div class="tag">Fan club message board &nbsp; • &nbsp; Est. 1998</div></div>
 <a class="keytag" href="?room=Room+131">ROOM <b>131</b></a>
-<div class="shots"><img src="?photo=vest" alt="Justin in the yellow vest"><img src="?photo=tips" alt="Justin with frosted tips"><img src="?photo=blue" alt="Justin in sunglasses"></div></header>
+<div class="shots"><img src='{{portrait "vest"}}' alt="Justin in the yellow vest"><img src='{{portrait "tips"}}' alt="Justin with frosted tips"><img src='{{portrait "blue"}}' alt="Justin in sunglasses"></div></header>
 <nav>
 <a href="?">Front Desk</a>
 <a href="?topic=first">Guestbook</a>
@@ -143,7 +143,7 @@ Justin’s <a href="?topic=letter">b-day book</a> pages due Dec 1st. <a href="?t
 {{if .Fortune}}
 Flap {{.Fortune}} says…
 <strong>{{if eq .Fortune "8"}}<del>JC</del> {{end}}Justin Timberlake!</strong>
-<img class="polaroid" src="?photo=blue" alt="Justin in blue shades">
+<img class="polaroid" src='{{portrait "blue"}}' alt="Justin in blue shades">
 <p>{{if eq .Fortune "8"}}Who peeled the glue off number eight???{{else}}if u got him too plz tell me what day!!<br>we gotta start keeping a calendar.{{end}}</p>
 <a href="?game">Try again</a>
 {{else if .Color}}You picked {{.Color}}! Now pick a number.
@@ -152,11 +152,11 @@ Flap {{.Fortune}} says…
 <div class="flaps"><a href="?game=Pink">Pink</a><a href="?game=Blue">Blue</a><a href="?game=Red">Red</a><a href="?game=Green">Green</a></div>
 {{end}}<a href="?topic=j14">Read the J-14 thread</a></div></section>
 {{else if .Pass}}
-<div class="box pass"><div class="ticket"><div class="stripe"></div><b>The Just-Inn</b><span class="number">★ ROOM 131 ★</span>JUSTIN TIMBERLAKE FAN CLUB<img class="polaroid" src="?photo=blue" alt="Justin"><strong>{{if .Name}}{{.Name}}{{else}}LindsJT{{end}}</strong>
+<div class="box pass"><div class="ticket"><div class="stripe"></div><b>The Just-Inn</b><span class="number">★ ROOM 131 ★</span>JUSTIN TIMBERLAKE FAN CLUB<img class="polaroid" src='{{portrait "blue"}}' alt="Justin"><strong>{{if .Name}}{{.Name}}{{else}}LindsJT{{end}}</strong>
 <hr>★ BACKSTAGE ACCESS ★<p>Admits one to the line for wristbands for the drawing for backstage access.</p><small>VOID IF LAMINATED</small></div><p>Print, cut out &amp; laminate ur room key!!</p><a class="btn" href="?topic=wakeup">About the wake up calls...</a></div>
 {{else if .Photo}}
 <div class="box exclusive"><b>★ MEMBERS ONLY • JUSTIN UP CLOSE ★</b>
-<div class="shot"><img src="?photo=exclusive" alt="Justin, partly obscured by a thumb"></div>
+<div class="shot"><img src='{{portrait "exclusive"}}' alt="Justin, partly obscured by a thumb"></div>
 <p>OMG he looked RIGHT AT ME when i took this!!!<br>sorry bout my thumb. i only had 1 pic left on the roll :o(</p><i>~*~ Lindsey ~*~</i></div>
 {{else if .Directory}}
 <section class="box"><h2>Member directory ({{len .Members}})</h2><div class="directory">{{range .Members}}<div><a href="?find={{.Name}}">{{.Name}}</a><br><small>{{.Town}}</small></div>{{end}}</div></section>
@@ -188,7 +188,7 @@ Flap {{.Fortune}} says…
 <section class="box"><h3><span>★</span> Picture of the week</h3>
 <div class="pad poll">Which Justin should go on our December homepage?
 {{if or .Preview .Vote}}{{range $i,$v:=.Choices}}<label>{{$v}}<strong>{{index $.Votes $i}}</strong></label>{{end}}{{if .Vote}}<small>You voted for {{.Vote}}. Thanks!</small>{{end}}
-{{else}}<form method="post" action="/forum/">{{range $i,$v:=.Choices}}<label><input type="radio" name="vote" value="{{$v}}" required><img src="?photo={{index (photosForPoll) $i}}" alt="">{{$v}}</label>{{end}}<button>Cast my vote</button></form>{{end}}</div></section>
+{{else}}<form method="post" action="/forum/">{{range $i,$v:=.Choices}}<label><input type="radio" name="vote" value="{{$v}}" required><img src="{{portrait (index (photosForPoll) $i)}}" alt="">{{$v}}</label>{{end}}<button>Cast my vote</button></form>{{end}}</div></section>
 {{if not .Preview}}<section class="box"><h3><span>★</span> Search the board</h3>
 <form class="pad fields" method="get" action="/forum/"><input type="search" aria-label="Search messages" name="find" maxlength="40" placeholder="Subject, member or word"><button>Search</button></form></section>{{end}}
 <section class="box"><h3><span>★</span> Board stats</h3><div class="pad"><b>{{len .Members}}</b> listed members<br><b>{{.Total}}</b> messages<br>Last update Nov 20, 1999</div></section>

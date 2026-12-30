@@ -26,6 +26,9 @@ func TestClubActivityAndPreview(t *testing.T) {
 		if w.Code != 200 || strings.Contains(body, "private49") || strings.Contains(body, "<form") || !strings.Contains(w.Header().Get("Content-Security-Policy"), "form-action 'none'") {
 			t.Fatal("unsafe preview", suffix)
 		}
+		if !strings.Contains(w.Header().Get("Content-Security-Policy"), "img-src data:") || strings.Contains(body, "?photo=") || !strings.Contains(body, "data:image/jpeg;base64,") {
+			t.Fatal("preview requests external photos")
+		}
 		if !strings.Contains(body, "Lindsey, ur Inn Keeper") || strings.Contains(strings.ToLower(body), "preview") {
 			t.Fatal("expected Lindsey’s board notice", suffix)
 		}

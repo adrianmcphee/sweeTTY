@@ -16,13 +16,10 @@ var clubStatus = map[int]string{
 func (pr *Protocol) boardResponse(r fanclub.Response) string {
 	h := map[string]string{
 		"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff",
-		"Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+		"Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 	}
 	if r.Location != "" {
 		h["Location"] = r.Location
-	}
-	if r.Type == "image/jpeg" {
-		h["Cache-Control"] = "private, max-age=900"
 	}
 	reason := clubStatus[r.Code]
 	switch pr.style {

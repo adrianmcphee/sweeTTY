@@ -70,6 +70,12 @@ func TestBoardLoopback(t *testing.T) {
 			if !strings.Contains(page, "The Just-Inn") || !strings.Contains(page, "frame-ancestors 'none'") || strings.Contains(page, "Set-Cookie:") {
 				t.Fatal("invalid index")
 			}
+			if !strings.Contains(page, "img-src data:") || strings.Contains(page, "?photo=") || !strings.Contains(page, "data:image/jpeg;base64,") {
+				t.Fatal("missing bundled portraits")
+			}
+			if pic := get("/forum/?photo=blue"); !strings.Contains(pic, "private, no-store") || !strings.Contains(pic, "image/jpeg") {
+				t.Fatal("private photo cache policy")
+			}
 			msg := "name=TapeDeck&topic=j14&text=Hello"
 			post := func(n int) string {
 				return roundtrip(t, port, fmt.Sprintf("POST /forum/ HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: %d\r\nCookie: %s\r\n\r\n%s", n, cookie, msg))
